@@ -1,0 +1,438 @@
+import {
+  balanceAccountLabel,
+  type BalanceSheetLayout,
+  balanceSheetLayoutOf,
+  balanceSheetRowLabel,
+  buildOpeningAssetLabels,
+  buildOpeningLiabilityLabels,
+  buildOpeningRowAmounts,
+  customCategoryLabel,
+  fixedAssetsReplacedByCarryover,
+  formatAmount,
+  formatOpeningRowAmount,
+  hiddenOpeningLines,
+  isOpeningCapitalRow,
+  LEGACY_PURGED_PERIOD_MESSAGE,
+  loadFiscalPeriodArchivePayload,
+  loadJournalMaster,
+  NEGATIVE_AMOUNT_SIGNS,
+  openingAmountsAreValid,
+  openingAssetRowKey,
+  openingLiabilityRowKey,
+  openingLinesToSave,
+  openingRowDisplayLabel,
+  openingSideTotals,
+  startsWithNegativeAmountSign,
+  sumOpeningBookValuesByAccount,
+  TOO_LARGE_AMOUNT_MESSAGE,
+} from "@rubydogjp/openkk-driver";
+import type {
+  FiscalPeriodApiRecord,
+  OpenkkBackendPort,
+} from "@rubydogjp/openkk-driver";
+
+import { CliUsageError, cliRefusal } from "../cli-output.js";
+import {
+  openExistingBook,
+  requireFiscalPeriod,
+  type CliCommandContext,
+} from "../command-context.js";
+import { countReversalCandidates, tellReversalCandidates } from "./records.js";
+
+const ASSET_SIDE_LABEL = "資産";
+const LIABILITY_AND_EQUITY_SIDE_LABEL = "負債・純資産";
+const ROW_AMOUNT_SEPARATOR = "=";
+const SIDE_SEPARATOR = ":";
+const AMOUNT_ARGUMENT = new RegExp(
+  `^[${NEGATIVE_AMOUNT_SIGNS}]?(?:[1-9]\\d*|[1-9]\\d{0,2}(?:,\\d{3})+)$`,
+);
+export const CARRY_ITEM_BALANCES = "bs";
+const CARRY_ITEM_FIXED_ASSETS = "fixed-assets";
+const CARRY_ITEMS = new Set([CARRY_ITEM_BALANCES, CARRY_ITEM_FIXED_ASSETS]);
+
+type CarryItems = { balances: boolean; fixedAssets: boolean };
+
+export async function runOpeningCommand(
+  context: CliCommandContext,
+): Promise<void> {
+  const [subcommand, periodId, ...balances] = context.args;
+  const { backend, output, options } = context;
+  switch (subcommand) {
+    case "show": {
+      const period = await requireFiscalPeriod(backend, periodId ?? null);
+      if (period.archiveStatus === "purged") {
+        throw cliRefusal(LEGACY_PURGED_PERIOD_MESSAGE);
+      }
+      if (options.json) {
+        output.json(period.opening.balanceLines);
+        return;
+      }
+      if (period.opening.balanceLines.length === 0) {
+        output.line(
+          period.openingBalancesCompleted
+            ? "期首のBSは空で保存されています"
+            : "期首のBSはまだ入力されていません",
+        );
+        return;
+      }
+      const rows = await openingRowsOf(backend, period);
+      const amounts = buildOpeningRowAmounts(
+        rows.balanceSheet,
+        period.opening.balanceLines,
+      );
+      for (const row of shownRows(rows)) {
+        const amount = amounts[row.key];
+        if (amount == null) continue;
+        output.line(
+          `${row.sideLabel}  ${openingRowDisplayLabel(rows.balanceSheet, row.label)}  ${formatOpeningRowAmount(row.key, amount)}`,
+        );
+      }
+      for (const line of hiddenLinesOf(rows, period)) {
+        output.line(
+          `${line.accountId === openingAssetRowKey(line.name) ? ASSET_SIDE_LABEL : LIABILITY_AND_EQUITY_SIDE_LABEL}  ${balanceAccountLabel(rows.balanceSheet, line.name)}  ${formatAmount(line.amount)}`,
+        );
+      }
+      return;
+    }
+    case "set": {
+      const period = await requireFiscalPeriod(backend, periodId ?? null);
+      const rows = await openingRowsOf(backend, period);
+      const amounts = rowAmountsOf(balances, rows);
+      const lines = openingLinesToSave(
+        rows.balanceSheet,
+        rows.assetLabels,
+        rows.liabilityLabels,
+        amounts,
+        period.opening.balanceLines,
+      );
+      const totals = openingSideTotals(lines);
+      if (
+        !Number.isSafeInteger(totals.assets) ||
+        !Number.isSafeInteger(totals.liabilitiesAndEquity)
+      ) {
+        throw cliRefusal(TOO_LARGE_AMOUNT_MESSAGE);
+      }
+      if (totals.assets !== totals.liabilitiesAndEquity) {
+        throw cliRefusal(
+          `資産合計 (${formatAmount(totals.assets)}) と負債・純資産合計 (${formatAmount(totals.liabilitiesAndEquity)}) を一致させてください`,
+        );
+      }
+      const replacedRowCount =
+        Object.keys(
+          buildOpeningRowAmounts(
+            rows.balanceSheet,
+            period.opening.balanceLines,
+          ),
+        ).length + hiddenLinesOf(rows, period).length;
+      if (replacedRowCount > 0 && !options.yes) {
+        throw cliRefusal(
+          `今の期首のBS (${replacedRowCount} 行) を、${balances.length === 0 ? "空の期首のBS" : `指定した ${balances.length} 行`}で置き換えます。置き換えるときは --yes を付けてください。`,
+        );
+      }
+      const updated = await backend.fiscalPeriods.patch(period.id, {
+        openingBalancesCompleted: true,
+        openingBalanceLines: lines,
+      });
+      if (options.json) {
+        output.json(updated.opening.balanceLines);
+        return;
+      }
+      output.line(
+        lines.length === 0
+          ? "期首のBSを空で保存しました"
+          : `期首のBSを保存しました (資産合計 ${formatAmount(totals.assets)})`,
+      );
+      return;
+    }
+    case "carry": {
+      if (options.from == null) {
+        throw new CliUsageError(
+          "引き継ぎ元の帳簿ファイルを --from で指定してください",
+        );
+      }
+      const chosenItems = parseCarryItems(options.items);
+      const target = await requireFiscalPeriod(backend, periodId ?? null);
+      const fixedAssetsBeforeTarget = fixedAssetsReplacedByCarryover(
+        await backend.fixedAssets.getAll(target.id),
+        target,
+      ).length;
+      const items = chosenItems ?? defaultCarryItems(fixedAssetsBeforeTarget);
+      const sourceBook = await openExistingBook(
+        context,
+        context.files.resolve(options.from),
+      );
+      try {
+        const source = await requireCarryoverSource(
+          sourceBook.backend,
+          options.fromPeriod,
+        );
+        const reversalCandidates = await countReversalCandidates(
+          sourceBook.backend,
+          source,
+        );
+        const replaced = describeReplacedItems(
+          target,
+          items,
+          fixedAssetsBeforeTarget,
+        );
+        if (replaced.length > 0 && !options.yes) {
+          throw cliRefusal(
+            `引き継ぐと今の${replaced.join("と")}を消して、引き継ぎ元の内容に入れ替えます。入れ替えるときは --yes を付けてください。`,
+          );
+        }
+        const updated = await backend.fiscalPeriods.applyCarryoverFromArchive(
+          target.id,
+          {
+            archive: await loadFiscalPeriodArchivePayload(
+              sourceBook.backend,
+              source,
+              context.today(),
+            ),
+            carryBalances: items.balances,
+            carryFixedAssets: items.fixedAssets,
+          },
+        );
+        const leftFixedAssetsInPlace =
+          options.items == null && !items.fixedAssets;
+        if (options.json) {
+          output.json({
+            fiscalPeriod: updated,
+            carriedBalances: items.balances,
+            carriedFixedAssets: items.fixedAssets,
+            fixedAssetsLeftInPlace: leftFixedAssetsInPlace
+              ? fixedAssetsBeforeTarget
+              : 0,
+            reversalCandidates,
+          });
+          return;
+        }
+        output.line(
+          `引き継ぎました: ${source.name} → ${updated.name} (${carriedItemLabels(items).join("・")})`,
+        );
+        tellReversalCandidates(output, reversalCandidates);
+        if (leftFixedAssetsInPlace) {
+          output.line(
+            `固定資産は引き継いでいません。この期間より前に買った固定資産が ${fixedAssetsBeforeTarget} 件あり、引き継ぐとそれを消して入れ替えるためです。入れ替えるときは --items ${CARRY_ITEM_BALANCES},${CARRY_ITEM_FIXED_ASSETS} を付けてください。`,
+          );
+        }
+      } finally {
+        sourceBook.close();
+      }
+      return;
+    }
+    default:
+      throw new CliUsageError(
+        subcommand == null
+          ? "opening のあとに show / set / carry を指定してください"
+          : `opening ${subcommand} というコマンドはありません`,
+      );
+  }
+}
+
+function defaultCarryItems(fixedAssetsBeforeTarget: number): CarryItems {
+  return { balances: true, fixedAssets: fixedAssetsBeforeTarget === 0 };
+}
+
+function parseCarryItems(input: string | null): CarryItems | null {
+  if (input == null) return null;
+  const names = input.split(",").map((name) => name.trim());
+  const unknown = names.filter((name) => !CARRY_ITEMS.has(name));
+  if (names.length === 0 || unknown.length > 0) {
+    throw new CliUsageError(
+      `--items には ${[...CARRY_ITEMS].join(" / ")} をカンマ区切りで指定してください: ${input}`,
+    );
+  }
+  return {
+    balances: names.includes(CARRY_ITEM_BALANCES),
+    fixedAssets: names.includes(CARRY_ITEM_FIXED_ASSETS),
+  };
+}
+
+function carriedItemLabels(items: CarryItems): string[] {
+  return [
+    ...(items.balances ? ["期首のBS"] : []),
+    ...(items.fixedAssets ? ["固定資産"] : []),
+  ];
+}
+
+function describeReplacedItems(
+  target: FiscalPeriodApiRecord,
+  items: CarryItems,
+  fixedAssetsBeforeTarget: number,
+): string[] {
+  const balanceLineCount = target.opening.balanceLines.length;
+  const fixedAssetCount = items.fixedAssets ? fixedAssetsBeforeTarget : 0;
+  return [
+    ...(items.balances && balanceLineCount > 0
+      ? [`期首のBS ${balanceLineCount} 行`]
+      : []),
+    ...(fixedAssetCount > 0 ? [`固定資産 ${fixedAssetCount} 件`] : []),
+  ];
+}
+
+type OpeningRows = {
+  balanceSheet: BalanceSheetLayout;
+  assetLabels: string[];
+  liabilityLabels: string[];
+};
+
+type OpeningRow = { label: string; key: string; sideLabel: string };
+
+async function openingRowsOf(
+  backend: OpenkkBackendPort,
+  period: FiscalPeriodApiRecord,
+): Promise<OpeningRows> {
+  const balanceSheet = balanceSheetLayoutOf(period.masterSetId);
+  const [{ accounts }, fixedAssets] = await Promise.all([
+    loadJournalMaster(backend, period.masterSetId),
+    backend.fixedAssets.getAll(period.id),
+  ]);
+  const accountNameById = new Map(
+    accounts.map((account) => [account.id, account.name]),
+  );
+  const fixedAssetAccountNames = [
+    ...sumOpeningBookValuesByAccount(
+      fixedAssets.map((asset) => ({
+        accountName:
+          accountNameById.get(asset.bookAccountId) ??
+          customCategoryLabel(asset.bookAccountId),
+        openingBookValue: asset.openingBookValue,
+      })),
+    ).keys(),
+  ];
+  const lines = period.opening.balanceLines;
+  return {
+    balanceSheet,
+    assetLabels: buildOpeningAssetLabels(
+      balanceSheet,
+      lines,
+      fixedAssetAccountNames,
+    ).filter((label) => label !== ""),
+    liabilityLabels: buildOpeningLiabilityLabels(balanceSheet, lines).filter(
+      (label) => label !== "",
+    ),
+  };
+}
+
+function shownRows(rows: OpeningRows): OpeningRow[] {
+  return [
+    ...rows.assetLabels.map((label) => ({
+      label,
+      key: openingAssetRowKey(label),
+      sideLabel: ASSET_SIDE_LABEL,
+    })),
+    ...rows.liabilityLabels.map((label) => ({
+      label,
+      key: openingLiabilityRowKey(label),
+      sideLabel: LIABILITY_AND_EQUITY_SIDE_LABEL,
+    })),
+  ];
+}
+
+function hiddenLinesOf(
+  rows: OpeningRows,
+  period: FiscalPeriodApiRecord,
+): Array<{ accountId: string; name: string; amount: number }> {
+  return hiddenOpeningLines(
+    rows.balanceSheet,
+    period.opening.balanceLines,
+    rows.assetLabels,
+    rows.liabilityLabels,
+  ).map((line) => ({ ...line, name: line.accountId.slice(2) }));
+}
+
+function rowAmountsOf(
+  balances: readonly string[],
+  rows: OpeningRows,
+): Record<string, string> {
+  const amounts: Record<string, string> = {};
+  for (const argument of balances) {
+    const separator = argument.lastIndexOf(ROW_AMOUNT_SEPARATOR);
+    const name = argument.slice(0, Math.max(0, separator)).trim();
+    const amount = argument.slice(separator + 1).trim();
+    if (separator < 0 || name === "" || amount === "") {
+      throw new CliUsageError(
+        `期首の残高は 行=金額 の形で指定してください: ${argument}`,
+      );
+    }
+    if (!AMOUNT_ARGUMENT.test(amount)) {
+      throw new CliUsageError(
+        `期首の残高は 行=金額 の形で、金額は 1 以上の整数 (元入金はマイナスも書けます) で指定してください: ${argument}`,
+      );
+    }
+    const row = requireOpeningRow(name, rows);
+    if (Object.hasOwn(amounts, row.key)) {
+      throw new CliUsageError(
+        `同じ行が 2 回指定されています: ${openingRowDisplayLabel(rows.balanceSheet, row.label)}`,
+      );
+    }
+    if (startsWithNegativeAmountSign(amount) && !isOpeningCapitalRow(row.key)) {
+      throw new CliUsageError(
+        `マイナスの金額を書けるのは元入金だけです: ${argument}`,
+      );
+    }
+    if (!openingAmountsAreValid({ [row.key]: amount })) {
+      throw cliRefusal(TOO_LARGE_AMOUNT_MESSAGE);
+    }
+    amounts[row.key] = amount;
+  }
+  return amounts;
+}
+
+function requireOpeningRow(
+  argumentName: string,
+  rows: OpeningRows,
+): OpeningRow {
+  const all = shownRows(rows);
+  const sideSeparator = argumentName.indexOf(SIDE_SEPARATOR);
+  const sideLabel =
+    sideSeparator < 0 ? null : argumentName.slice(0, sideSeparator).trim();
+  const sided =
+    sideLabel === ASSET_SIDE_LABEL ||
+    sideLabel === LIABILITY_AND_EQUITY_SIDE_LABEL;
+  const name = sided
+    ? argumentName.slice(sideSeparator + 1).trim()
+    : argumentName;
+  const matching = all.filter(
+    (row) =>
+      (!sided || row.sideLabel === sideLabel) &&
+      (row.label === name ||
+        openingRowDisplayLabel(rows.balanceSheet, row.label) === name),
+  );
+  const [onlyRow] = matching;
+  if (onlyRow != null && matching.length === 1) return onlyRow;
+  if (matching.length > 1) {
+    throw cliRefusal(
+      `「${name}」は資産と負債・純資産の両方の行にあります。${ASSET_SIDE_LABEL}${SIDE_SEPARATOR}${name}=金額 か ${LIABILITY_AND_EQUITY_SIDE_LABEL}${SIDE_SEPARATOR}${name}=金額 と、側を付けて指定してください。`,
+    );
+  }
+  const rowHoldingIt =
+    balanceSheetRowLabel(rows.balanceSheet, "asset", name) ??
+    balanceSheetRowLabel(rows.balanceSheet, "liability", name);
+  if (rowHoldingIt != null) {
+    throw cliRefusal(
+      `「${name}」は「${rowHoldingIt}」の行に入ります。行の名前で指定してください。`,
+    );
+  }
+  throw cliRefusal(
+    `期首のBSに「${name}」の行はありません。行は ${all.map((row) => openingRowDisplayLabel(rows.balanceSheet, row.label)).join("・")} です。`,
+  );
+}
+
+async function requireCarryoverSource(
+  backend: OpenkkBackendPort,
+  periodId: string | null,
+): Promise<FiscalPeriodApiRecord> {
+  if (periodId != null) return requireFiscalPeriod(backend, periodId);
+  const periods = await backend.fiscalPeriods.getAll();
+  const [onlyPeriod] = periods;
+  if (onlyPeriod == null) {
+    throw cliRefusal("引き継ぎ元の帳簿に会計期間がありません");
+  }
+  if (periods.length > 1) {
+    throw new CliUsageError(
+      `引き継ぎ元の帳簿に会計期間が ${periods.length} つあります。--from-period で選んでください。`,
+    );
+  }
+  return onlyPeriod;
+}

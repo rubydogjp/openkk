@@ -1,0 +1,25 @@
+{
+  "name": "@rubydogjp/openkk-frontend-cli",
+  "version": "26.3.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@rubydogjp/openkk-driver": "^26.3.1"
+  },
+  "description": "オープン会計 frontend-cli — the command table of openkk-cli: commands, their options and text output. Knows no terminal or file system",
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}
