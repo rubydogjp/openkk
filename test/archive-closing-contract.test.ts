@@ -3,18 +3,24 @@ import {
   archiveClosingRecords,
   buildClosingVirtualEntries,
   buildFiscalPeriodArchivePayload,
+  balanceSheetLayoutOf,
+  profitAndLossLayoutOf,
   computeFsAggregate,
-  createFiscalPeriodArchiveZip,
-  readFiscalPeriodArchiveZip,
+  readLegacyArchiveZip,
   withClosingVirtualEntries,
-} from "../packages/client-domain/src/index.js";
-import { entryRecord } from "../packages/client-domain/test-support/entry-record.js";
-import { mapFixedAsset } from "../packages/client-usecases/src/assist/assist-state-helpers.js";
-import { entryRecordToImportPayload } from "../packages/client-usecases/src/entries/import-mapping.js";
-import { createMemoryDbAdapter } from "../packages/memory-db-adapter/src/index.js";
-import { createOpenkkServer } from "../packages/server/src/index.js";
+} from "../packages/driver/src/domain/index.js";
 
-describe("archived closing reports", () => {
+import { createLegacyArchiveZip } from "../packages/driver/test-support/legacy/legacy-archive-zip.js";
+import { entryRecord } from "../packages/driver/test-support/entry-record.js";
+import { mapFixedAsset } from "../packages/driver/src/domain/assist/stored-record-mapping.js";
+import { entryRecordToImportPayload } from "../packages/driver/src/domain/entries/entry-input-mapping.js";
+import { createMemoryDb } from "../packages/db-shared/src/memory/index.js";
+import { createOpenkkBackendApi } from "../packages/backend-api/src/index.js";
+
+const BALANCE_SHEET = balanceSheetLayoutOf("jp-2026");
+const PROFIT_AND_LOSS = profitAndLossLayoutOf("jp-2026");
+
+describe("closing amounts in an archive zip of an earlier version", () => {
   it.each(
     (["active", "sold", "disposed"] as const).flatMap((status) =>
       ["PC", "資".repeat(400), "😀".repeat(200)].map((name) => ({
@@ -26,45 +32,50 @@ describe("archived closing reports", () => {
   )(
     "preserves closing amounts after restoring a $status asset with a $nameLength character name",
     async ({ status, name }) => {
-      const server = createOpenkkServer(await createMemoryDbAdapter(null), {
-        userId: "user-1",
-      });
-      const period = await server.fiscalPeriods.create({
+      const backendApi = createOpenkkBackendApi(
+        (await createMemoryDb(null)).db,
+        {
+          userId: "user-1",
+        },
+      );
+      const period = await backendApi.fiscalPeriods.create({
         name: "2026年分",
         startDate: "2026-01-01",
         endDate: "2026-12-31",
       });
-      await server.fiscalPeriods.start(period.id);
-      await server.fiscalPeriods.patch(period.id, {
+      await backendApi.fiscalPeriods.start(period.id);
+      await backendApi.fiscalPeriods.patch(period.id, {
         openingBalancesCompleted: true,
       });
-      let asset = await server.fixedAssets.create(period.id, {
+      let asset = await backendApi.fixedAssets.create(period.id, {
         name,
         acquisitionDate: "2026-01-01",
         acquisitionCost: 120_000,
         usefulLife: 4,
         depreciationMethod: "straight_line",
+        openingBookValue: null,
         businessRate: 0.5,
         bookAccountId: "acct_equipment",
       });
       if (status !== "active") {
-        asset = await server.fixedAssets.patch(period.id, asset.id, {
+        asset = await backendApi.fixedAssets.patch(period.id, asset.id, {
           status,
           disposalDate: "2026-06-30",
           disposalPrice: status === "sold" ? 110_000 : null,
         });
       }
-      const accounts = await server.masterData.getBookAccounts();
-      const taxCategories = await server.masterData.getTaxCategories();
+      const accounts = await backendApi.masterData.getBookAccounts();
+      const taxCategories = await backendApi.masterData.getTaxCategories();
       const businessCategories =
-        await server.masterData.getBusinessCategories();
+        await backendApi.masterData.getBusinessCategories();
       const today = new Date(2026, 11, 31);
       const preview = buildClosingVirtualEntries({
         fiscalPeriodId: period.id,
+        masterSetId: period.masterSetId,
         periodStartDate: period.startDate,
         periodEndDate: period.endDate,
         entries: [],
-        assets: [mapFixedAsset(asset, "工具器具備品", today, period.endDate)],
+        assets: [mapFixedAsset(asset, "工具器具備品", today, period)],
         carryovers: [],
       });
       expect(preview.every((entry) => entry.description.length <= 400)).toBe(
@@ -76,77 +87,90 @@ describe("archived closing reports", () => {
             !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(entry.description),
         ),
       ).toBe(true);
-      await server.preClosings.run(period.id);
-      await server.closings.run(
+      await backendApi.preClosings.run(period.id);
+      await backendApi.closings.run(
         period.id,
         preview.map((entry) =>
           entryRecordToImportPayload(entry, {
             accounts,
+            otherAccounts: [],
             taxCategories,
             businessCategories,
           }),
         ),
       );
-      const closed = await server.fiscalPeriods.patch(period.id, {
+      const closed = await backendApi.fiscalPeriods.patch(period.id, {
         documentsReceivedCompleted: true,
       });
-      const zip = createFiscalPeriodArchiveZip(
+      const zip = createLegacyArchiveZip(
         buildFiscalPeriodArchivePayload({
           createdAt: today.toISOString(),
           fiscalPeriod: closed,
-          entries: await server.entries.getAll(period.id),
+          entries: await backendApi.entries.getAll(period.id),
           fixedAssets: [asset],
           closings: archiveClosingRecords(closed),
         }),
       );
-      const restoredServer = createOpenkkServer(
-        await createMemoryDbAdapter(null),
+      const restoredBackendApi = createOpenkkBackendApi(
+        (await createMemoryDb(null)).db,
         {
           userId: "user-1",
         },
       );
-      const restored = await restoredServer.fiscalPeriods.importArchived(
-        readFiscalPeriodArchiveZip(zip),
+      const restored = await restoredBackendApi.fiscalPeriods.importArchived(
+        readLegacyArchiveZip(zip),
       );
-      const restoredAssets = await restoredServer.fixedAssets.getAll(
+      const restoredAssets = await restoredBackendApi.fixedAssets.getAll(
         restored.id,
       );
       expect(restoredAssets[0]!.id).not.toBe(asset.id);
-      const entries = (await restoredServer.entries.getAll(restored.id)).map(
-        (entry) =>
-          entryRecord({
-            ...entry,
-            lines: entry.lines.map((line) => ({
-              ...line,
-              accountName: accounts.find(
-                (account) => account.id === line.bookAccountId,
-              )!.name,
-              accountType: accounts.find(
-                (account) => account.id === line.bookAccountId,
-              )!.accountType,
-              amount: String(line.amount),
-              taxCategoryName: null,
-              businessCategoryName: null,
-            })),
-          }),
+      const entries = (
+        await restoredBackendApi.entries.getAll(restored.id)
+      ).map((entry) =>
+        entryRecord({
+          ...entry,
+          lines: entry.lines.map((line) => ({
+            ...line,
+            accountName: accounts.find(
+              (account) => account.id === line.bookAccountId,
+            )!.name,
+            accountType: accounts.find(
+              (account) => account.id === line.bookAccountId,
+            )!.accountType,
+            amount: String(line.amount),
+            taxCategoryName: null,
+            businessCategoryName: null,
+          })),
+        }),
       );
       const reportEntries = withClosingVirtualEntries({
         fiscalPeriodId: restored.id,
+        masterSetId: restored.masterSetId,
         phase: restored.phase,
         periodStartDate: restored.startDate,
         periodEndDate: restored.endDate,
         entries,
         assets: restoredAssets.map((item) =>
-          mapFixedAsset(item, "工具器具備品", today, restored.endDate),
+          mapFixedAsset(item, "工具器具備品", today, restored),
         ),
         carryovers: [],
       });
 
       expect(reportEntries).toEqual(entries);
       expect(
-        computeFsAggregate({ entries: reportEntries, openingBalanceLines: [] }),
+        computeFsAggregate({
+          balanceSheet: BALANCE_SHEET,
+          profitAndLoss: PROFIT_AND_LOSS,
+          entries: reportEntries,
+          openingBalanceLines: [],
+        }),
       ).toEqual(
-        computeFsAggregate({ entries: preview, openingBalanceLines: [] }),
+        computeFsAggregate({
+          balanceSheet: BALANCE_SHEET,
+          profitAndLoss: PROFIT_AND_LOSS,
+          entries: preview,
+          openingBalanceLines: [],
+        }),
       );
     },
   );

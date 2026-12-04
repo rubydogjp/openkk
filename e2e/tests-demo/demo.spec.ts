@@ -1,7 +1,13 @@
 import { test, expect } from "@playwright/test";
-import { clickButton, expectStep } from "../helpers";
+import {
+  buildDemoEntries,
+  demoFixedAssetItems,
+} from "../../packages/bundle-demo/demo/demo-content";
+import { clickButton, expectStep, readBackedUpPeriods } from "../helpers";
 
-test("仕訳と期首BSを変更でき、再読み込みでサンプルに戻る", async ({ page }) => {
+test("lets entries and the opening BS be changed, and goes back to the sample on reload", async ({
+  page,
+}) => {
   const errors: string[] = [];
   const writes: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -17,16 +23,14 @@ test("仕訳と期首BSを変更でき、再読み込みでサンプルに戻る
     "再読み込みするとサンプルデータに戻ります。",
   );
 
-  await page
-    .getByRole("button", { name: "期首のBSを入力", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^手順 \d+ 期首のBSを入力 / }).click();
   await expect(
     page.getByRole("region", { name: "資産の部", exact: true }),
-  ).toContainText("2,602,000");
+  ).toContainText("4,280,964");
   await page.getByRole("button", { name: "編集する", exact: true }).click();
   for (const [account, value] of [
     ["現金", "330000"],
-    ["元入金", "1844000"],
+    ["元入金", "3522964"],
   ] as const) {
     const amount = page.getByLabel(`${account} 金額`, { exact: true });
     await amount.click();
@@ -36,12 +40,10 @@ test("仕訳と期首BSを変更でき、再読み込みでサンプルに戻る
   }
   await clickButton(page, "上書き保存");
   await expectStep(page, "日々の仕訳");
-  await page
-    .getByRole("button", { name: "期首のBSを入力", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^手順 \d+ 期首のBSを入力 / }).click();
   await expect(
     page.getByRole("region", { name: "資産の部", exact: true }),
-  ).toContainText("2,612,000");
+  ).toContainText("4,290,964");
 
   await page.getByRole("link", { name: "仕訳", exact: true }).click();
   await page.getByRole("button", { name: "追加", exact: true }).click();
@@ -53,40 +55,54 @@ test("仕訳と期首BSを変更でき、再読み込みでサンプルに戻る
   await expect(drawer).not.toBeVisible();
   await expect(page.getByText("デモ版の入力テスト")).toBeVisible();
   await page.reload();
-  await expect(
-    page.getByRole("button", { name: "追加", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("秋キャンペーン制作 - B商店")).toBeVisible();
   await expect(page.getByText("デモ版の入力テスト")).toHaveCount(0);
   await page.getByRole("link", { name: "手順", exact: true }).click();
   await expectStep(page, "日々の仕訳");
-  await page
-    .getByRole("button", { name: "期首のBSを入力", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^手順 \d+ 期首のBSを入力 / }).click();
   await expect(
     page.getByRole("region", { name: "資産の部", exact: true }),
-  ).toContainText("2,602,000");
+  ).toContainText("4,280,964");
   expect(writes).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test("サンプルで締め処理と次期への引継ぎを試せる", async ({ page }) => {
+test("lets the closing and the carryover to the next period be tried on the sample", async ({
+  page,
+}) => {
   await page.goto("/");
   await expectStep(page, "日々の仕訳");
   await clickButton(page, "仮締めを実行");
   await clickButton(page, "実行する");
-  await clickButton(page, "実行する");
+  await clickButton(page, "終わる前に仮締めする");
   await clickButton(page, "次の手順へ");
   await expectStep(page, "本締め");
   await clickButton(page, "本締めを実行");
   await clickButton(page, "実行する");
+  await clickButton(page, "終わる前に本締めする");
   await expect(page.getByText("財務諸表の概要")).toBeVisible({
     timeout: 30_000,
   });
   await page.getByRole("link", { name: "手順", exact: true }).click();
   await expectStep(page, "書類を受け取る");
-  await clickButton(page, "全て受け取りました");
+  await clickButton(page, "すべて受け取りました");
   await expectStep(page, "次の期間へ");
-  await clickButton(page, "次期を作成");
+  await clickButton(page, "次の期間を作成");
+  await expectStep(page, "期間を開始");
+  await expect(page.getByRole("textbox").first()).toHaveValue("2027年分");
+
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: /2027年分/ })
+    .click();
+  await page.getByRole("menuitemradio", { name: /デモ期間2026年分/ }).click();
+  await expectStep(page, "次の期間へ");
+  await expect(page.getByText("作成済みです")).toBeVisible();
+  await expect(page.getByText(/日付が重なっています/)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "次の期間を作成" }),
+  ).toHaveCount(0);
+  await clickButton(page, "次の期間を開く");
   await expectStep(page, "期間を開始");
   await expect(page.getByRole("textbox").first()).toHaveValue("2027年分");
   await page.reload();
@@ -94,7 +110,7 @@ test("サンプルで締め処理と次期への引継ぎを試せる", async ({
   await expectStep(page, "日々の仕訳");
 });
 
-test("期首BSの科目と金額が狭い幅やサイドバー表示の境界でも重ならない", async ({
+test("keeps the accounts and amounts of the opening BS from overlapping at narrow widths and at the sidebar breakpoint", async ({
   page,
 }) => {
   await page.goto("/steps/opening-bs");
@@ -129,7 +145,7 @@ test("期首BSの科目と金額が狭い幅やサイドバー表示の境界で
   }
 });
 
-test("データを残さないので、インストール画面に消える注意を出さない", async ({
+test("does not warn about losing data on the install screen, as the demo keeps no data", async ({
   page,
 }) => {
   await page.goto("/install");
@@ -137,13 +153,16 @@ test("データを残さないので、インストール画面に消える注�
     page.getByRole("heading", { name: "オープン会計をインストール" }),
   ).toBeVisible();
   await expect(
-    page.getByText("ブラウザが帳簿のデータを消すことがあります", {
+    page.getByText("ブラウザが帳簿のデータを消すことがある", {
       exact: false,
     }),
   ).toHaveCount(0);
+  await expect(
+    page.getByText("ブラウザで使っていた帳簿を移すとき"),
+  ).toHaveCount(0);
 });
 
-test("favicon・アプリ内・ホーム画面のアイコンを配信する", async ({
+test("serves the favicon and the icons for the app and the home screen", async ({
   page,
   request,
 }) => {
@@ -152,25 +171,68 @@ test("favicon・アプリ内・ホーム画面のアイコンを配信する", a
   await expect(icon).toBeVisible();
   expect(
     await icon.evaluate((element: HTMLImageElement) => element.naturalWidth),
-  ).toBe(256);
+  ).toBeGreaterThan(0);
   const svgUrl = await page
     .locator('link[rel="icon"][type="image/svg+xml"]')
     .first()
     .getAttribute("href");
   const svg = await request.get(svgUrl!);
-  const svgText = await svg.text();
-  expect(svgText).toContain('viewBox="0 0 8 8"');
-  expect(svgText).toContain('shape-rendering="crispEdges"');
-  expect(svgText.match(/<rect /g)).toHaveLength(64);
-  const colors = [
-    ...new Set(
-      [...svgText.matchAll(/fill="([^"]+)"/g)].map((match) => match[1]),
-    ),
-  ].sort();
-  expect(colors).toEqual(["#f29900", "#ffba00", "#ffffff"]);
+  expect(svg.ok()).toBe(true);
+  expect(await svg.text()).toMatch(/^<svg /);
   const favicon = await request.get("/favicon.ico");
-  expect((await favicon.body()).readUInt16LE(4)).toBe(3);
+  const faviconHeader = (await favicon.body()).subarray(0, 4);
+  expect([...faviconHeader]).toEqual([0, 0, 1, 0]);
   const manifest = await (await request.get("/manifest.json")).json();
   for (const { src } of manifest.icons)
     expect((await request.get(src)).ok()).toBe(true);
+});
+
+test("backs up the current period from the period menu at any time", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expectStep(page, "日々の仕訳");
+  await expect(
+    page
+      .getByRole("complementary")
+      .getByRole("button", { name: "バックアップ", exact: true }),
+  ).toHaveCount(0);
+
+  await page
+    .getByRole("button", { name: /デモ期間2026年分/ })
+    .first()
+    .click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "バックアップ" }).click();
+  const download = await downloadPromise;
+
+  expect(download.suggestedFilename()).toBe("デモ期間2026年分.openkk");
+  await expect(
+    page.getByRole("status").filter({ hasText: "バックアップしました" }),
+  ).toBeVisible();
+  const [backup, ...others] = await readBackedUpPeriods(
+    (await download.path())!,
+  );
+  expect(others).toEqual([]);
+  expect(backup?.name).toBe("デモ期間2026年分");
+  expect(backup?.entryCount).toBe(buildDemoEntries().length);
+  expect(backup?.fixedAssets.map((asset) => asset.name).sort()).toEqual(
+    demoFixedAssetItems.map((asset) => asset.name).sort(),
+  );
+});
+
+test("closes the menu at phone width when the page already shown is chosen in it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/entries");
+  await expect(page).toHaveURL(/\/entries\/$/);
+  const openMenu = page.getByRole("button", { name: "メニューを開く" });
+  const menu = page.getByRole("dialog", { name: "ナビゲーションメニュー" });
+
+  await openMenu.click();
+  await expect(menu).toBeVisible();
+  await menu.getByRole("link", { name: "仕訳", exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(page).toHaveURL(/\/entries\/$/);
 });

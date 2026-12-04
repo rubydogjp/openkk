@@ -1,0 +1,198 @@
+{
+  "schema": "openkk-journal-v1",
+  "entries": [
+    {
+      "localId": "csv-1",
+      "date": "2026-03-10",
+      "weekday": "",
+      "debit": "普通預金",
+      "debitType": "asset",
+      "debitAmount": "330000",
+      "credit": "売上",
+      "creditType": "revenue",
+      "creditAmount": "330000",
+      "partner": "サンプル商店",
+      "taxCategory": "課税 10%",
+      "businessCategory": "第5種（サービス業等）",
+      "description": "制作の売上 (3 月分)",
+      "businessRate": "100",
+      "businessRateRatio": 1,
+      "lines": [
+        {
+          "id": null,
+          "side": "debit",
+          "accountName": "普通預金",
+          "accountType": "asset",
+          "amount": "330000",
+          "bookAccountId": "acct_bank",
+          "partnerName": "サンプル商店",
+          "taxCategoryId": "tax_10",
+          "taxCategoryName": "課税 10%",
+          "businessCategoryId": "biz_5",
+          "businessCategoryName": "第5種（サービス業等）"
+        },
+        {
+          "id": null,
+          "side": "credit",
+          "accountName": "売上",
+          "accountType": "revenue",
+          "amount": "330000",
+          "bookAccountId": "acct_sales",
+          "partnerName": "サンプル商店",
+          "taxCategoryId": "tax_10",
+          "taxCategoryName": "課税 10%",
+          "businessCategoryId": "biz_5",
+          "businessCategoryName": "第5種（サービス業等）"
+        }
+      ]
+    },
+    {
+      "localId": "e2",
+      "date": "2026-04-02",
+      "weekday": "",
+      "debit": "消耗品費",
+      "debitType": "expense",
+      "debitAmount": "44000",
+      "credit": "普通預金",
+      "creditType": "asset",
+      "creditAmount": "50000",
+      "partner": "",
+      "taxCategory": "対象外",
+      "businessCategory": "対象外",
+      "description": "機材と配送をまとめて支払い",
+      "businessRate": "80",
+      "businessRateRatio": 0.8,
+      "lines": [
+        {
+          "id": null,
+          "side": "debit",
+          "accountName": "消耗品費",
+          "accountType": "expense",
+          "amount": "44000",
+          "bookAccountId": "acct_supplies",
+          "partnerName": "",
+          "taxCategoryId": "tax_out_of_scope",
+          "taxCategoryName": "対象外",
+          "businessCategoryId": "biz_none",
+          "businessCategoryName": "対象外"
+        },
+        {
+          "id": null,
+          "side": "debit",
+          "accountName": "荷造運賃",
+          "accountType": "expense",
+          "amount": "6000",
+          "bookAccountId": "acct_expense_荷造運賃",
+          "partnerName": "",
+          "taxCategoryId": "tax_out_of_scope",
+          "taxCategoryName": "対象外",
+          "businessCategoryId": "biz_none",
+          "businessCategoryName": "対象外"
+        },
+        {
+          "id": null,
+          "side": "credit",
+          "accountName": "普通預金",
+          "accountType": "asset",
+          "amount": "50000",
+          "bookAccountId": "acct_bank",
+          "partnerName": "",
+          "taxCategoryId": "tax_out_of_scope",
+          "taxCategoryName": "対象外",
+          "businessCategoryId": "biz_none",
+          "businessCategoryName": "対象外"
+        }
+      ]
+    },
+    {
+      "localId": "csv-3",
+      "date": "2026-05-01",
+      "weekday": "",
+      "debit": "通信費",
+      "debitType": "expense",
+      "debitAmount": "1000",
+      "credit": "現金",
+      "creditType": "asset",
+      "creditAmount": "1000",
+      "partner": "+81 取引先",
+      "taxCategory": "対象外",
+      "businessCategory": "対象外",
+      "description": "=SUM(A1) \"引用\", 改行\nあり",
+      "businessRate": "0.5",
+      "businessRateRatio": 0.005,
+      "lines": [
+        {
+          "id": null,
+          "side": "debit",
+          "accountName": "通信費",
+          "accountType": "expense",
+          "amount": "1000",
+          "bookAccountId": "acct_communication",
+          "partnerName": "+81 取引先",
+          "taxCategoryId": "tax_out_of_scope",
+          "taxCategoryName": "対象外",
+          "businessCategoryId": "biz_none",
+          "businessCategoryName": "対象外"
+        },
+        {
+          "id": null,
+          "side": "credit",
+          "accountName": "現金",
+          "accountType": "asset",
+          "amount": "1000",
+          "bookAccountId": "acct_cash",
+          "partnerName": "+81 取引先",
+          "taxCategoryId": "tax_out_of_scope",
+          "taxCategoryName": "対象外",
+          "businessCategoryId": "biz_none",
+          "businessCategoryName": "対象外"
+        }
+      ]
+    },
+    {
+      "localId": "csv-4",
+      "date": "2026-06-01",
+      "weekday": "",
+      "debit": "現金",
+      "debitType": "asset",
+      "debitAmount": "30000",
+      "credit": "事業主借",
+      "creditType": "equity",
+      "creditAmount": "30000",
+      "partner": "",
+      "taxCategory": "対象外",
+      "businessCategory": "対象外",
+      "description": "個人の財布から",
+      "businessRate": "100",
+      "businessRateRatio": 1,
+      "lines": [
+        {
+          "id": null,
+          "side": "debit",
+          "accountName": "現金",
+          "accountType": "asset",
+          "amount": "30000",
+          "bookAccountId": "acct_cash",
+          "partnerName": "",
+          "taxCategoryId": "tax_out_of_scope",
+          "taxCategoryName": "対象外",
+          "businessCategoryId": "biz_none",
+          "businessCategoryName": "対象外"
+        },
+        {
+          "id": null,
+          "side": "credit",
+          "accountName": "事業主借",
+          "accountType": "equity",
+          "amount": "30000",
+          "bookAccountId": "acct_proprietor_loan",
+          "partnerName": "",
+          "taxCategoryId": "tax_out_of_scope",
+          "taxCategoryName": "対象外",
+          "businessCategoryId": "biz_none",
+          "businessCategoryName": "対象外"
+        }
+      ]
+    }
+  ]
+}

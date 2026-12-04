@@ -2,26 +2,42 @@ import { describe, expect, it } from "vitest";
 import {
   buildClosingVirtualEntries,
   buildGeneralLedgerBody,
+  balanceSheetLayoutOf,
+  profitAndLossLayoutOf,
   computeFsAggregate,
   DEFAULT_BOOK_ACCOUNTS,
   DEFAULT_BUSINESS_CATEGORIES,
   DEFAULT_TAX_CATEGORIES,
-  importEntriesFromCsv,
-  importEntriesFromJson,
-  type EntryRecord as ClientEntryRecord,
-} from "../packages/client-domain/src/index.js";
-import { entryRecordToImportPayload } from "../packages/client-usecases/src/entries/import-mapping.js";
-import { createMemoryDbAdapter } from "../packages/memory-db-adapter/src/index.js";
+  importEntriesFromLegacyCsv,
+  importEntriesFromLegacyJson,
+  type EntryRecord as DriverEntryRecord,
+} from "../packages/driver/src/domain/index.js";
+import { buildPrintHeading } from "../packages/driver/src/domain/print/print-heading.js";
+
+const FINAL_HEADING = buildPrintHeading({
+  fiscalPeriodName: "2026年分",
+  startDate: "2026-01-01",
+  endDate: "2026-12-31",
+  preparedOn: new Date(2027, 1, 10),
+  provisional: false,
+});
+import { entryRecordToImportPayload } from "../packages/driver/src/domain/entries/entry-input-mapping.js";
+import { createMemoryDb } from "../packages/db-shared/src/memory/index.js";
 import {
   buildCarryoverOpeningBalances,
   type Entry,
   type EntryLine,
-} from "../packages/server-domain/src/index.js";
-import { createOpenkkServer } from "../packages/server/src/index.js";
+} from "../packages/engine/src/domain/index.js";
+import { createOpenkkBackendApi } from "../packages/backend-api/src/index.js";
+
+const MASTER_SET_ID = "jp-2026";
+const BALANCE_SHEET = balanceSheetLayoutOf(MASTER_SET_ID);
+const PROFIT_AND_LOSS = profitAndLossLayoutOf(MASTER_SET_ID);
 
 const OWNER_LOAN = "acct_proprietor_loan";
 const master = {
   accounts: DEFAULT_BOOK_ACCOUNTS,
+  otherAccounts: [],
   taxCategories: DEFAULT_TAX_CATEGORIES,
   businessCategories: DEFAULT_BUSINESS_CATEGORIES,
 };
@@ -51,7 +67,7 @@ function entry(lines: EntryLine[], businessRate = 1): Entry {
   };
 }
 
-function clientEntry(record: Entry, index = 0): ClientEntryRecord {
+function driverEntry(record: Entry, index = 0): DriverEntryRecord {
   return {
     ...record,
     id: `entry-${index}`,
@@ -96,8 +112,10 @@ describe("事業主借 equity contract", () => {
         line(side, OWNER_LOAN, amount),
         line(side === "debit" ? "credit" : "debit", "acct_cash", amount),
       ]);
-      const record = clientEntry(saved);
+      const record = driverEntry(saved);
       const aggregate = computeFsAggregate({
+        balanceSheet: BALANCE_SHEET,
+        profitAndLoss: PROFIT_AND_LOSS,
         entries: [record],
         openingBalanceLines,
       });
@@ -123,7 +141,7 @@ describe("事業主借 equity contract", () => {
         liabilityClosing: 100_000 + remaining,
       });
 
-      const recordWithLoanAsLiability: ClientEntryRecord = {
+      const recordWithLoanAsLiability: DriverEntryRecord = {
         ...record,
         lines: record.lines.map((item) =>
           item.bookAccountId === OWNER_LOAN
@@ -131,14 +149,26 @@ describe("事業主借 equity contract", () => {
             : item,
         ),
       };
-      expect(buildGeneralLedgerBody([record], openingBalanceLines)).toBe(
+      expect(
+        buildGeneralLedgerBody(
+          [record],
+          openingBalanceLines,
+          BALANCE_SHEET,
+          PROFIT_AND_LOSS,
+          FINAL_HEADING,
+        ),
+      ).toBe(
         buildGeneralLedgerBody(
           [recordWithLoanAsLiability],
           openingBalanceLines,
+          BALANCE_SHEET,
+          PROFIT_AND_LOSS,
+          FINAL_HEADING,
         ),
       );
       expect(
         buildCarryoverOpeningBalances({
+          masterSetId: MASTER_SET_ID,
           entries: [saved],
           openingBalanceLines,
         }),
@@ -150,7 +180,7 @@ describe("事業主借 equity contract", () => {
   );
 
   it.each(["csv", "json"] as const)(
-    "imports legacy name-only %s with the liability classification",
+    "imports a legacy name-only %s that classes 事業主借 as a liability, reading it as equity",
     (format) => {
       const legacy = {
         localId: "legacy-owner-loan",
@@ -172,46 +202,42 @@ describe("事業主借 equity contract", () => {
               Object.values(legacy).join(","),
             ].join("\n");
       const [record] = (
-        format === "json" ? importEntriesFromJson : importEntriesFromCsv
+        format === "json"
+          ? importEntriesFromLegacyJson
+          : importEntriesFromLegacyCsv
       )({
         text,
         fiscalPeriodId: "fp-2026",
       });
       expect(record!.lines[1]).toMatchObject({
         bookAccountId: null,
-        accountType: "liability",
+        accountType: "equity",
       });
       const payload = entryRecordToImportPayload(record!, master);
       expect(payload.lines).toEqual([
         line("debit", "acct_cash", 30_000),
         line("credit", OWNER_LOAN, 30_000),
       ]);
-      expect(clientEntry(payload).lines[1]?.accountType).toBe("equity");
+      expect(driverEntry(payload).lines[1]?.accountType).toBe("equity");
     },
   );
 
-  it.each([null, OWNER_LOAN] as const)(
-    "accepts the old classification with account ID %j",
-    (id) => {
-      const record = clientEntry(
-        entry([
-          line("debit", "acct_cash", 100),
-          line("credit", OWNER_LOAN, 100),
-        ]),
-      );
-      record.lines[1] = {
-        ...record.lines[1]!,
-        bookAccountId: id,
-        accountType: "liability",
-      };
-      expect(
-        entryRecordToImportPayload(record, master).lines[1]?.bookAccountId,
-      ).toBe(OWNER_LOAN);
-    },
-  );
+  it("takes the account of an explicit ID even when the line still carries the old classification", () => {
+    const record = driverEntry(
+      entry([line("debit", "acct_cash", 100), line("credit", OWNER_LOAN, 100)]),
+    );
+    record.lines[1] = {
+      ...record.lines[1]!,
+      bookAccountId: OWNER_LOAN,
+      accountType: "liability",
+    };
+    expect(
+      entryRecordToImportPayload(record, master).lines[1]?.bookAccountId,
+    ).toBe(OWNER_LOAN);
+  });
 
-  it("keeps identity errors and unrelated type mismatches invalid", () => {
-    const record = clientEntry(
+  it("keeps identity errors and type mismatches invalid, a name-only 事業主借 classed as a liability included, which only the reader of old files takes", () => {
+    const record = driverEntry(
       entry([line("debit", "acct_cash", 100), line("credit", OWNER_LOAN, 100)]),
     );
     for (const override of [
@@ -221,6 +247,11 @@ describe("事業主借 equity contract", () => {
         accountType: "liability",
       },
       { bookAccountId: null, accountName: "事業主借", accountType: "asset" },
+      {
+        bookAccountId: null,
+        accountName: "事業主借",
+        accountType: "liability",
+      },
       { bookAccountId: null, accountName: "元入金", accountType: "liability" },
       { bookAccountId: null, accountName: "事業主貸", accountType: "equity" },
     ] as const) {
@@ -234,10 +265,10 @@ describe("事業主借 equity contract", () => {
     }
   });
 
-  it("keeps equity and revenue consistent through automatic allocation, closing, reload and next period", async () => {
-    const db = await createMemoryDbAdapter(null);
-    const server = createOpenkkServer(db, { userId: "user-1" });
-    const accounts = await server.masterData.getBookAccounts();
+  it("keeps equity and revenue consistent through automatic allocation, closing and next period", async () => {
+    const db = (await createMemoryDb(null)).db;
+    const backendApi = createOpenkkBackendApi(db, { userId: "user-1" });
+    const accounts = await backendApi.masterData.getBookAccounts();
     for (const catalog of [DEFAULT_BOOK_ACCOUNTS, accounts]) {
       expect(
         catalog.find((account) => account.id === OWNER_LOAN),
@@ -255,28 +286,28 @@ describe("事業主借 equity contract", () => {
         normalBalanceSide: "debit",
       });
     }
-    const period = await server.fiscalPeriods.create({
+    const period = await backendApi.fiscalPeriods.create({
       name: "2026年分",
       startDate: "2026-01-01",
       endDate: "2026-12-31",
     });
-    await server.fiscalPeriods.start(period.id);
+    await backendApi.fiscalPeriods.start(period.id);
     const openingBalanceLines = [
       balance("a:現金", 100_000),
       balance("l:事業主借", 100_000),
     ];
-    await server.fiscalPeriods.patch(period.id, {
+    await backendApi.fiscalPeriods.patch(period.id, {
       openingBalancesCompleted: true,
-      opening: { balanceLines: openingBalanceLines, journals: [] },
+      openingBalanceLines,
     });
-    await server.entries.create(
+    await backendApi.entries.create(
       period.id,
       entry([
         line("debit", OWNER_LOAN, 30_000),
         line("credit", "acct_cash", 30_000),
       ]),
     );
-    await server.entries.create(
+    await backendApi.entries.create(
       period.id,
       entry(
         [
@@ -286,9 +317,12 @@ describe("事業主借 equity contract", () => {
         0.5,
       ),
     );
-    const records = (await server.entries.getAll(period.id)).map(clientEntry);
+    const records = (await backendApi.entries.getAll(period.id)).map(
+      driverEntry,
+    );
     const virtual = buildClosingVirtualEntries({
       fiscalPeriodId: period.id,
+      masterSetId: period.masterSetId,
       periodStartDate: period.startDate,
       periodEndDate: period.endDate,
       entries: records,
@@ -304,6 +338,8 @@ describe("事業主借 equity contract", () => {
       accountType: "equity",
     });
     const preview = computeFsAggregate({
+      balanceSheet: BALANCE_SHEET,
+      profitAndLoss: PROFIT_AND_LOSS,
       entries: [...records, ...virtual],
       openingBalanceLines,
     });
@@ -320,22 +356,26 @@ describe("事業主借 equity contract", () => {
         ?.liabilityClosing,
     ).toBe(120_000);
 
-    await server.preClosings.run(period.id);
-    await server.closings.run(
+    await backendApi.preClosings.run(period.id);
+    await backendApi.closings.run(
       period.id,
       virtual.map((record) => entryRecordToImportPayload(record, master)),
     );
-    const reloaded = createOpenkkServer(db, { userId: "user-1" });
-    const closedEntries = (await reloaded.entries.getAll(period.id)).map(
-      clientEntry,
+    const closedEntries = (await backendApi.entries.getAll(period.id)).map(
+      driverEntry,
     );
     expect(
-      computeFsAggregate({ entries: closedEntries, openingBalanceLines }),
+      computeFsAggregate({
+        balanceSheet: BALANCE_SHEET,
+        profitAndLoss: PROFIT_AND_LOSS,
+        entries: closedEntries,
+        openingBalanceLines,
+      }),
     ).toEqual(preview);
-    await reloaded.fiscalPeriods.patch(period.id, {
+    await backendApi.fiscalPeriods.patch(period.id, {
       documentsReceivedCompleted: true,
     });
-    const next = await reloaded.fiscalPeriods.createNext({
+    const next = await backendApi.fiscalPeriods.createNext({
       sourceFiscalPeriodId: period.id,
       name: "2027年分",
       startDate: "2027-01-01",

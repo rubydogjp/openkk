@@ -4,10 +4,10 @@ import {
   advanceToJournalizing,
   clickButton,
   createFiscalPeriod,
-  disablePrintBeforeFirstNavigation,
   expectStep,
   extractReportAmounts,
   goToMonth,
+  closeJournalSheet,
   importEntriesFile,
   readPrintedReport,
   saveScreenshot,
@@ -20,12 +20,10 @@ const BUSINESS_RENT = "10,000";
 const REVENUE = "300,000";
 const INCOME = "290,000";
 
-test.describe("家事按分 → 締めフローの帳票一貫性", () => {
-  test("仮帳票と確定帳票が按分後の同じ数字で一致し、元帳と財務諸表が突合する", async ({
+test.describe("the closing reports with a business share", () => {
+  test("shows the same amounts after the business share in the provisional and the final reports, with the ledger agreeing with the financial statements", async ({
     page,
   }) => {
-    await disablePrintBeforeFirstNavigation(page);
-
     await createFiscalPeriod(page, "按分検証 2026年分");
     await advanceToJournalizing(page);
 
@@ -34,7 +32,7 @@ test.describe("家事按分 → 締めフローの帳票一貫性", () => {
     await page.getByRole("link", { name: "仕訳" }).click();
     await goToMonth(page, "2026年12月");
     await expect(page.getByText("家事按分の振替").first()).toBeVisible();
-    const transferRow = page.getByRole("button", {
+    const transferRow = page.getByRole("row", {
       name: /家事按分の振替/,
     });
     await expect(transferRow).toContainText("事業主貸");
@@ -46,7 +44,10 @@ test.describe("家事按分 → 締めフローの帳票一貫性", () => {
     await expectStep(page, "日々の仕訳");
     await clickButton(page, "仮締めを実行");
     await clickButton(page, "実行する");
-    await clickButton(page, "実行する");
+    await clickButton(page, "終わる前に仮締めする");
+    await expect(page.locator("#openkk-announcer")).toHaveText(
+      "仮締めしました",
+    );
     await clickButton(page, "次の手順へ");
     await expectStep(page, "本締め");
     await expect(page.getByText("仮_財務諸表.pdf")).toBeVisible();
@@ -68,6 +69,7 @@ test.describe("家事按分 → 締めフローの帳票一貫性", () => {
 
     await clickButton(page, "本締めを実行");
     await clickButton(page, "実行する");
+    await clickButton(page, "終わる前に本締めする");
     await expect(page.getByText("財務諸表の概要")).toBeVisible({
       timeout: 30_000,
     });
@@ -92,5 +94,6 @@ test.describe("家事按分 → 締めフローの帳票一貫性", () => {
 async function importEntries(page: Page) {
   await page.getByRole("link", { name: "仕訳" }).click();
   await importEntriesFile(page, "json", FIXTURE);
-  await expect(page.getByText(/取り込みました\(取込 2 件/)).toBeVisible();
+  await expect(page.getByText(/取り込みました \(2 件/)).toBeVisible();
+  await closeJournalSheet(page);
 }

@@ -4,12 +4,15 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const packagesDir = path.resolve(import.meta.dirname, "../packages");
+const READING_EVERY_SOURCE_FILE_TIMEOUT_MS = 30_000;
+const READS_EVERY_SOURCE_FILE = {
+  timeout: READING_EVERY_SOURCE_FILE_TIMEOUT_MS,
+};
 const BUILDER_FILE = /(?:\.test\.tsx?$|^[^/]+\/test-support\/)/;
 const EXTERNAL_SHAPE_FILES = new Set([
-  "file-db-adapter/src/index.test.ts",
-  "file-db-adapter/src/sqlite.worker.ts",
-  "sqlite-adapter/src/migrate.test.ts",
-  "sqlite-adapter/src/sql-db.ts",
+  "file-adapter/src/index.ts",
+  "db-shared/src/sql/migrate.test.ts",
+  "db-shared/src/sql/sql-db.ts",
 ]);
 
 function sourceFiles(dir: string): string[] {
@@ -85,11 +88,11 @@ function violations(source: string, file: string): string[] {
   return findings;
 }
 
-describe("explicit null instead of undefined", () => {
+describe("explicit null instead of undefined", READS_EVERY_SOURCE_FILE, () => {
   it("requires explicit values outside patches and external shapes", () => {
     const findings: string[] = [];
     for (const packageDir of fs.readdirSync(packagesDir)) {
-      for (const subdir of ["src", "app", "demo", "test-support"]) {
+      for (const subdir of ["src", "app", "demo", "test", "test-support"]) {
         const dir = path.join(packagesDir, packageDir, subdir);
         if (!fs.existsSync(dir)) continue;
         for (const file of sourceFiles(dir)) {

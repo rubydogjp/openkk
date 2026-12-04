@@ -1,0 +1,35 @@
+{
+  "schema": "openkk-journal-v1",
+  "entries": [
+    {
+      "localId": "fixture-2026-01-outsourcing-paid",
+      "date": "2026-01-25",
+      "debit": "未払金",
+      "debitType": "liability",
+      "debitAmount": "70000",
+      "credit": "普通預金",
+      "creditType": "asset",
+      "creditAmount": "70000",
+      "description": "外注費の支払い",
+      "partner": "デザイン事務所",
+      "businessRate": "100",
+      "taxCategory": "対象外",
+      "businessCategory": "対象外"
+    },
+    {
+      "localId": "fixture-2026-02-sales",
+      "date": "2026-02-10",
+      "debit": "売掛金",
+      "debitType": "asset",
+      "debitAmount": "110000",
+      "credit": "売上",
+      "creditType": "revenue",
+      "creditAmount": "110000",
+      "description": "制作の売上 (2 月分)",
+      "partner": "サンプル商店",
+      "businessRate": "100",
+      "taxCategory": "課税 10%",
+      "businessCategory": "第5種（サービス業等）"
+    }
+  ]
+}

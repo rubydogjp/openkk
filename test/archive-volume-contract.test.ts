@@ -2,14 +2,15 @@ import { expect, it } from "vitest";
 import {
   archiveClosingRecords,
   buildFiscalPeriodArchivePayload,
-  createFiscalPeriodArchiveZip,
-  readFiscalPeriodArchiveZip,
-} from "../packages/client-domain/src/index.js";
-import { createMemoryDbAdapter } from "../packages/memory-db-adapter/src/index.js";
-import { createOpenkkServer } from "../packages/server/src/index.js";
+  readLegacyArchiveZip,
+} from "../packages/driver/src/domain/index.js";
 
-it("restores an archive containing multiple entry import batches", async () => {
-  const source = createOpenkkServer(await createMemoryDbAdapter(null), {
+import { createLegacyArchiveZip } from "../packages/driver/test-support/legacy/legacy-archive-zip.js";
+import { createMemoryDb } from "../packages/db-shared/src/memory/index.js";
+import { createOpenkkBackendApi } from "../packages/backend-api/src/index.js";
+
+it("restores an archive zip of an earlier version that holds more entries than one import batch", async () => {
+  const source = createOpenkkBackendApi((await createMemoryDb(null)).db, {
     userId: "user-1",
   });
   const period = await source.fiscalPeriods.create({
@@ -46,7 +47,7 @@ it("restores an archive containing multiple entry import batches", async () => {
     documentsReceivedCompleted: true,
   });
   const entries = await source.entries.getAll(period.id);
-  const zip = createFiscalPeriodArchiveZip(
+  const zip = createLegacyArchiveZip(
     buildFiscalPeriodArchivePayload({
       createdAt: "2027-01-01T00:00:00Z",
       fiscalPeriod: closed,
@@ -55,11 +56,11 @@ it("restores an archive containing multiple entry import batches", async () => {
       closings: archiveClosingRecords(closed),
     }),
   );
-  const target = createOpenkkServer(await createMemoryDbAdapter(null), {
+  const target = createOpenkkBackendApi((await createMemoryDb(null)).db, {
     userId: "user-1",
   });
   const restored = await target.fiscalPeriods.importArchived(
-    readFiscalPeriodArchiveZip(zip),
+    readLegacyArchiveZip(zip),
   );
   const restoredEntries = await target.entries.getAll(restored.id);
   const content = (items: typeof entries) =>

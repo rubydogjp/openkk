@@ -197,6 +197,21 @@
       "businessCategory": "対象外"
     },
     {
+      "localId": "scenario-2026-12-accrued-shipping",
+      "date": "2026-12-31",
+      "debit": "荷造運賃",
+      "debitType": "expense",
+      "debitAmount": "15000",
+      "credit": "未払費用",
+      "creditType": "liability",
+      "creditAmount": "15000",
+      "description": "12月分の配送費 (翌月払い)",
+      "partner": "検証配送",
+      "businessRate": "100",
+      "taxCategory": "課税 10%",
+      "businessCategory": "対象外"
+    },
+    {
       "localId": "settled-communication-accrual",
       "date": "2026-01-28",
       "debit": "通信費",

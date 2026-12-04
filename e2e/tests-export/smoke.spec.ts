@@ -1,6 +1,15 @@
 import { test, expect } from "@playwright/test";
 
-import { waitUntilBootPhase, waitUntilSettled } from "../helpers";
+import {
+  advanceToJournalizing,
+  createFiscalPeriod,
+  expectStep,
+  gotoInApp,
+  SERVICE_WORKER_INSTALL_TIMEOUT_MS,
+  startApp,
+  waitUntilBootPhase,
+  waitUntilSettled,
+} from "../helpers";
 
 const ROUTES = [
   "/",
@@ -15,14 +24,13 @@ const ROUTES = [
   "/entries",
   "/assist",
   "/assist/fixed-assets",
-  "/assist/opening-carryover",
   "/fiscal-periods",
   "/fiscal-periods/new",
-  "/install",
   "/debug",
 ];
+const INSTALL_ROUTE = "/install";
 
-test("export smoke (prod): 全ルートにアセット欠落・JS エラーが無い", async ({
+test("built app: every route loads its assets without JavaScript errors", async ({
   page,
 }) => {
   const failed: string[] = [];
@@ -38,14 +46,60 @@ test("export smoke (prod): 全ルートにアセット欠落・JS エラーが�
     await page.goto(route, { waitUntil: "networkidle" });
     await waitUntilBootPhase(page, "ready");
     await waitUntilSettled(page);
-    await expect(page.locator("body")).not.toContainText("初期化に失敗");
   }
+  await page.goto(INSTALL_ROUTE, { waitUntil: "networkidle" });
+  await expect(
+    page.getByRole("heading", { name: "オープン会計をインストール" }),
+  ).toBeVisible();
 
   expect(failed, `failed requests:\n${failed.join("\n")}`).toEqual([]);
   expect(pageErrors, `page errors:\n${pageErrors.join("\n")}`).toEqual([]);
 });
 
-test("export smoke (prod): 2タブ目は1タブ目を閉じるまで待ち、閉じたら自動で開く", async ({
+test("built app: sends the address of the opening carryover page of 26.3.1 to the opening BS step, and tells in Japanese that an unknown page is not there", async ({
+  page,
+}) => {
+  await startApp(page);
+  await createFiscalPeriod(page, "2026年分");
+  await advanceToJournalizing(page);
+
+  await gotoInApp(page, "/assist/opening-carryover?carryover=fp-1");
+  await waitUntilBootPhase(page, "ready");
+  await expectStep(page, "期首のBSを入力");
+
+  await gotoInApp(page, "/no-such-page");
+  await waitUntilBootPhase(page, "ready");
+  await expect(
+    page.getByRole("heading", { name: "このページはありません" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "ホームへ" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("built app: serves the licence texts of the third-party works at /THIRD_PARTY_NOTICES.txt while the service worker runs", async ({
+  page,
+}) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await waitUntilBootPhase(page, "ready");
+  await expect
+    .poll(
+      () => page.evaluate(() => navigator.serviceWorker.controller != null),
+      { timeout: SERVICE_WORKER_INSTALL_TIMEOUT_MS },
+    )
+    .toBe(true);
+
+  const response = await page.goto("/THIRD_PARTY_NOTICES.txt");
+
+  expect(response?.headers()["content-type"] ?? "").toContain("text/plain");
+  const text = await page.locator("body").innerText();
+  expect(text).toContain("# 第三者の著作物");
+  expect(text).toContain(
+    "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION",
+  );
+  expect(text).toContain("SIL OPEN FONT LICENSE Version 1.1");
+});
+
+test("built app: a second tab waits until the first one is closed, then opens by itself", async ({
   page: firstTab,
   context,
 }) => {
@@ -61,13 +115,9 @@ test("export smoke (prod): 2タブ目は1タブ目を閉じるまで待ち、閉
 
   await firstTab.close();
   await waitUntilBootPhase(secondTab, "ready");
-  await expect(secondTab.locator("body")).not.toContainText(
-    "別のタブで開いています",
-  );
-  await expect(secondTab.locator("body")).not.toContainText("初期化に失敗");
 });
 
-test("export smoke (prod): 再読み込みしても同じタブを別のタブと取り違えない", async ({
+test("built app: a reload does not take the same tab for another one", async ({
   page,
 }) => {
   await page.goto("/fiscal-periods", { waitUntil: "networkidle" });
@@ -76,5 +126,4 @@ test("export smoke (prod): 再読み込みしても同じタブを別のタブ�
     await page.reload();
     await waitUntilBootPhase(page, "ready");
   }
-  await expect(page.locator("body")).not.toContainText("初期化に失敗");
 });

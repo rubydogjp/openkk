@@ -1,0 +1,2266 @@
+{
+  "madeBy": "v26.1.12",
+  "userId": "openkk-original-user",
+  "schemaVersion": "3",
+  "database": [
+    {
+      "fiscalPeriod": {
+        "id": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+        "name": "2025年分",
+        "startDate": "2025-01-01",
+        "endDate": "2025-12-31",
+        "phase": "post_closing",
+        "archiveStatus": "archived",
+        "settingsCompleted": true,
+        "openingBalancesCompleted": true,
+        "documentsReceivedCompleted": true,
+        "archivedAt": "2027-01-15T01:00:12.849Z",
+        "userId": "openkk-original-user",
+        "createdAt": "2025-12-31T01:00:00.245Z",
+        "updatedAt": "2027-01-15T01:00:12.849Z",
+        "opening": {
+          "id": "op-fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "createdAt": "2025-12-31T01:00:00.245Z",
+          "updatedAt": "2025-12-31T01:00:00.245Z",
+          "openingBalanceLines": [],
+          "openingJournals": []
+        }
+      },
+      "entries": [
+        {
+          "id": "entry_94b4a0f0-9cef-4b4b-9f58-8c92b66c464a",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-03-10",
+          "description": "制作の売上 (3 月分)",
+          "localId": "fixture-2025-03-sales",
+          "businessRate": 1,
+          "createdAt": "2025-12-31T01:00:00.813Z",
+          "updatedAt": "2025-12-31T01:00:00.813Z",
+          "lines": [
+            {
+              "id": "eline_1b428f7b-72e9-4a85-86c2-4380480e6331",
+              "side": "debit",
+              "bookAccountId": "acct_bank",
+              "amount": 330000,
+              "partnerName": "サンプル商店",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_5"
+            },
+            {
+              "id": "eline_4b9283da-8a4d-413a-9474-8a6f1b055df1",
+              "side": "credit",
+              "bookAccountId": "acct_sales",
+              "amount": 330000,
+              "partnerName": "サンプル商店",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_5"
+            }
+          ]
+        },
+        {
+          "id": "entry_0dd751b2-bf3d-46c4-be8f-10d9a3848259",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-04-02",
+          "description": "機材をまとめて購入",
+          "localId": "fixture-2025-04-supplies",
+          "businessRate": 0.8,
+          "createdAt": "2025-12-31T01:00:00.813Z",
+          "updatedAt": "2025-12-31T01:00:00.813Z",
+          "lines": [
+            {
+              "id": "eline_4e622ea1-812b-47cf-afb2-40d786671348",
+              "side": "debit",
+              "bookAccountId": "acct_supplies",
+              "amount": 44000,
+              "partnerName": "",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_b1227a3a-8e87-4308-99c9-7429f60e7b19",
+              "side": "credit",
+              "bookAccountId": "acct_bank",
+              "amount": 44000,
+              "partnerName": "",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_18745c7a-5e28-44aa-9f5a-915efbe91f79",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-05-10",
+          "description": "同じ日の仕訳 2",
+          "localId": "fixture-2025-05-same-day-2",
+          "businessRate": 0.8,
+          "createdAt": "2025-12-31T01:00:00.813Z",
+          "updatedAt": "2025-12-31T01:00:00.813Z",
+          "lines": [
+            {
+              "id": "eline_f880a840-656d-4f3f-a139-7c4b47c83200",
+              "side": "debit",
+              "bookAccountId": "acct_communication",
+              "amount": 2000,
+              "partnerName": "取引先2",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_7ea97129-97c4-496e-90ae-01380cc14b17",
+              "side": "credit",
+              "bookAccountId": "acct_cash",
+              "amount": 2000,
+              "partnerName": "取引先2",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_6ad14b9b-18a5-45e0-a044-fabdcd81fa9f",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-05-10",
+          "description": "同じ日の仕訳 3",
+          "localId": "fixture-2025-05-same-day-3",
+          "businessRate": 1,
+          "createdAt": "2025-12-31T01:00:00.813Z",
+          "updatedAt": "2025-12-31T01:00:00.813Z",
+          "lines": [
+            {
+              "id": "eline_d9d9fd01-4822-42de-a49c-f023b76ed6ee",
+              "side": "debit",
+              "bookAccountId": "acct_communication",
+              "amount": 3000,
+              "partnerName": "取引先3",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_ade90960-fc0f-488b-92ad-282aab069899",
+              "side": "credit",
+              "bookAccountId": "acct_cash",
+              "amount": 3000,
+              "partnerName": "取引先3",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_b93a20e6-fc47-4433-9ab2-4a6329a471fb",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-05-10",
+          "description": "同じ日の仕訳 1",
+          "localId": "fixture-2025-05-same-day-1",
+          "businessRate": 1,
+          "createdAt": "2025-12-31T01:00:00.813Z",
+          "updatedAt": "2025-12-31T01:00:00.813Z",
+          "lines": [
+            {
+              "id": "eline_e00f188f-12b7-4d73-a98f-2eb6ca7cb090",
+              "side": "debit",
+              "bookAccountId": "acct_communication",
+              "amount": 1000,
+              "partnerName": "取引先1",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_f51b2fba-16a6-4759-a99a-c8a3e9f09518",
+              "side": "credit",
+              "bookAccountId": "acct_cash",
+              "amount": 1000,
+              "partnerName": "取引先1",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_f13d7f27-06d9-43f2-be01-058baf2586e0",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-06-15",
+          "description": "長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘（終）",
+          "localId": "fixture-2025-06-rent",
+          "businessRate": 0.5,
+          "createdAt": "2025-12-31T01:00:00.813Z",
+          "updatedAt": "2025-12-31T01:00:00.813Z",
+          "lines": [
+            {
+              "id": "eline_f9947ad8-072f-468f-a8dd-b67449576450",
+              "side": "debit",
+              "bookAccountId": "acct_rent",
+              "amount": 60000,
+              "partnerName": "大家さん",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_ce0cbc8c-7c3c-4e33-82bd-818faac55af6",
+              "side": "credit",
+              "bookAccountId": "acct_bank",
+              "amount": 60000,
+              "partnerName": "大家さん",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_726058ee-0bd3-47a5-9f7e-c9c522e3035e",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-10-31",
+          "description": "デスクの除却",
+          "localId": "virtual:virtual-fixed-asset-retire-fa_6f6e4f99-1f17-465f-bd36-85279ce622a7",
+          "businessRate": 1,
+          "createdAt": "2025-12-31T01:00:03.282Z",
+          "updatedAt": "2025-12-31T01:00:03.282Z",
+          "lines": [
+            {
+              "id": "eline_2795379c-4a6c-44ad-855f-f6161ec1aa21",
+              "side": "debit",
+              "bookAccountId": "acct_expense_固定資産除却損",
+              "amount": 134376,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_8e968d84-3c12-4779-9230-7ddab9e74c30",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 134376,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_fe1caee2-bb87-466b-a264-fdb15d626cb7",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-10-31",
+          "description": "デスクの減価償却",
+          "localId": "virtual:virtual-fixed-asset-fa_6f6e4f99-1f17-465f-bd36-85279ce622a7",
+          "businessRate": 1,
+          "createdAt": "2025-12-31T01:00:03.282Z",
+          "updatedAt": "2025-12-31T01:00:03.282Z",
+          "lines": [
+            {
+              "id": "eline_8040e13c-18a5-4769-a981-4f9a15ab8485",
+              "side": "debit",
+              "bookAccountId": "acct_depreciation",
+              "amount": 15624,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_f1779df4-f669-4dbf-b63d-31025f597436",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 15624,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_1a61a0b2-38c5-406e-af07-942c9266c767",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-11-30",
+          "description": "カメラの減価償却",
+          "localId": "virtual:virtual-fixed-asset-fa_cd84cc1d-56e8-4280-baf9-0c949f238e72",
+          "businessRate": 1,
+          "createdAt": "2025-12-31T01:00:03.282Z",
+          "updatedAt": "2025-12-31T01:00:03.282Z",
+          "lines": [
+            {
+              "id": "eline_b98768c3-d19f-4389-a7b7-2d48564bd9a1",
+              "side": "debit",
+              "bookAccountId": "acct_depreciation",
+              "amount": 54999,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_d26f08ab-f558-4c25-9de0-337e450cd11b",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 54999,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_9529d88f-3e37-429a-a9c0-2f5f86e20e96",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-11-30",
+          "description": "カメラの売却",
+          "localId": "virtual:virtual-fixed-asset-sale-fa_cd84cc1d-56e8-4280-baf9-0c949f238e72",
+          "businessRate": 1,
+          "createdAt": "2025-12-31T01:00:03.282Z",
+          "updatedAt": "2025-12-31T01:00:03.282Z",
+          "lines": [
+            {
+              "id": "eline_bc49ebf6-2001-4449-b729-35d9b2c1c43d",
+              "side": "debit",
+              "bookAccountId": "acct_bank",
+              "amount": 200000,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_943c7504-bc0d-47d4-a26f-4a4bbe894585",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 245001,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_ff2941f7-7ab0-4178-be9f-2f6515ef17ac",
+              "side": "debit",
+              "bookAccountId": "acct_expense_固定資産売却損",
+              "amount": 45001,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_b7736a8f-48c0-4eb4-aa7a-95199aa10624",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-12-20",
+          "description": "年末の外注費 (未払)",
+          "localId": "fixture-2025-12-outsourcing",
+          "businessRate": 1,
+          "createdAt": "2025-12-31T01:00:00.813Z",
+          "updatedAt": "2025-12-31T01:00:00.813Z",
+          "lines": [
+            {
+              "id": "eline_3076f3ab-3dac-488e-9068-69b42f20b8dc",
+              "side": "debit",
+              "bookAccountId": "acct_expense_外注費",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_2ccb8c3d-0a5d-4201-9931-da7fec18132c",
+              "side": "credit",
+              "bookAccountId": "acct_accrued_expense",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_0d915fab-e26b-4287-94b0-f809cc6294f5",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-12-31",
+          "description": "家事按分の振替",
+          "localId": "virtual:business-rate-transfer",
+          "businessRate": 1,
+          "createdAt": "2025-12-31T01:00:03.282Z",
+          "updatedAt": "2025-12-31T01:00:03.282Z",
+          "lines": [
+            {
+              "id": "eline_6660059b-d29e-4b7a-9c34-184f9ca3c734",
+              "side": "debit",
+              "bookAccountId": "acct_proprietor_withdrawal",
+              "amount": 39200,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_f5779d28-1990-4d7b-b85a-7ca91a1d09bc",
+              "side": "credit",
+              "bookAccountId": "acct_supplies",
+              "amount": 8800,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_7cd4fbfb-72ef-4bc1-b2b0-36ada2eafbce",
+              "side": "credit",
+              "bookAccountId": "acct_communication",
+              "amount": 400,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_6dece2f7-41f9-4f1f-9b7d-51bc8df0025e",
+              "side": "credit",
+              "bookAccountId": "acct_rent",
+              "amount": 30000,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_68c53f26-2cde-4827-bae9-ac0d57c43161",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "date": "2025-12-31",
+          "description": "ノートパソコンの減価償却",
+          "localId": "virtual:virtual-fixed-asset-fa_06d8fd96-7a3a-4192-bb02-09c4b77e407e",
+          "businessRate": 1,
+          "createdAt": "2025-12-31T01:00:03.282Z",
+          "updatedAt": "2025-12-31T01:00:03.282Z",
+          "lines": [
+            {
+              "id": "eline_2bd6f8a9-7169-4ba8-b415-a06c650b1fc2",
+              "side": "debit",
+              "bookAccountId": "acct_depreciation",
+              "amount": 54999,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_dfe95712-03e3-43d6-b7e6-95062ff7f8fe",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 54999,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        }
+      ],
+      "fixedAssets": [
+        {
+          "id": "fa_06d8fd96-7a3a-4192-bb02-09c4b77e407e",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "name": "ノートパソコン",
+          "acquisitionDate": "2025-02-15",
+          "acquisitionCost": 240000,
+          "usefulLife": 4,
+          "depreciationMethod": "straight_line",
+          "businessRate": 1,
+          "status": "active",
+          "disposalDate": "",
+          "disposalPrice": 0,
+          "bookAccountId": "acct_equipment",
+          "userId": "openkk-original-user",
+          "createdAt": "2025-12-31T01:00:01.247Z",
+          "updatedAt": "2025-12-31T01:00:01.247Z"
+        },
+        {
+          "id": "fa_cd84cc1d-56e8-4280-baf9-0c949f238e72",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "name": "カメラ",
+          "acquisitionDate": "2025-01-05",
+          "acquisitionCost": 300000,
+          "usefulLife": 5,
+          "depreciationMethod": "straight_line",
+          "businessRate": 1,
+          "status": "sold",
+          "disposalDate": "2025-11-30",
+          "disposalPrice": 200000,
+          "bookAccountId": "acct_equipment",
+          "userId": "openkk-original-user",
+          "createdAt": "2025-12-31T01:00:01.563Z",
+          "updatedAt": "2025-12-31T01:00:02.214Z"
+        },
+        {
+          "id": "fa_6f6e4f99-1f17-465f-bd36-85279ce622a7",
+          "fiscalPeriodId": "fp_e6478541-4cdf-4647-8094-4486efc5eb57",
+          "name": "デスク",
+          "acquisitionDate": "2025-01-20",
+          "acquisitionCost": 150000,
+          "usefulLife": 8,
+          "depreciationMethod": "straight_line",
+          "businessRate": 1,
+          "status": "disposed",
+          "disposalDate": "2025-10-31",
+          "disposalPrice": 0,
+          "bookAccountId": "acct_equipment",
+          "userId": "openkk-original-user",
+          "createdAt": "2025-12-31T01:00:01.880Z",
+          "updatedAt": "2025-12-31T01:00:02.547Z"
+        }
+      ],
+      "entryIdsInStoredOrder": [
+        "entry_94b4a0f0-9cef-4b4b-9f58-8c92b66c464a",
+        "entry_0dd751b2-bf3d-46c4-be8f-10d9a3848259",
+        "entry_b93a20e6-fc47-4433-9ab2-4a6329a471fb",
+        "entry_18745c7a-5e28-44aa-9f5a-915efbe91f79",
+        "entry_6ad14b9b-18a5-45e0-a044-fabdcd81fa9f",
+        "entry_f13d7f27-06d9-43f2-be01-058baf2586e0",
+        "entry_b7736a8f-48c0-4eb4-aa7a-95199aa10624",
+        "entry_68c53f26-2cde-4827-bae9-ac0d57c43161",
+        "entry_1a61a0b2-38c5-406e-af07-942c9266c767",
+        "entry_9529d88f-3e37-429a-a9c0-2f5f86e20e96",
+        "entry_fe1caee2-bb87-466b-a264-fdb15d626cb7",
+        "entry_726058ee-0bd3-47a5-9f7e-c9c522e3035e",
+        "entry_0d915fab-e26b-4287-94b0-f809cc6294f5"
+      ],
+      "fixedAssetIdsInStoredOrder": [
+        "fa_06d8fd96-7a3a-4192-bb02-09c4b77e407e",
+        "fa_cd84cc1d-56e8-4280-baf9-0c949f238e72",
+        "fa_6f6e4f99-1f17-465f-bd36-85279ce622a7"
+      ]
+    },
+    {
+      "fiscalPeriod": {
+        "id": "fp_3846fab6-903d-4bdb-92c0-54f04d28cab5",
+        "name": "2026年分",
+        "startDate": "2026-01-01",
+        "endDate": "2026-12-31",
+        "phase": "post_closing",
+        "archiveStatus": "archived",
+        "settingsCompleted": true,
+        "openingBalancesCompleted": true,
+        "documentsReceivedCompleted": true,
+        "archivedAt": "2027-01-15T01:00:13.282Z",
+        "userId": "openkk-original-user",
+        "createdAt": "2025-12-31T01:00:11.811Z",
+        "updatedAt": "2027-01-15T01:00:13.282Z",
+        "opening": {
+          "id": "op-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3846fab6-903d-4bdb-92c0-54f04d28cab5",
+          "createdAt": "2025-12-31T01:00:11.811Z",
+          "updatedAt": "2025-12-31T01:00:12.797Z",
+          "openingBalanceLines": [
+            {
+              "id": "a:その他の預金",
+              "accountId": "a:その他の預金",
+              "amount": 426000
+            },
+            {
+              "id": "l:未払金",
+              "accountId": "l:未払金",
+              "amount": 70000
+            }
+          ],
+          "openingJournals": [
+            {
+              "id": "oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-entry_b7736a8f-48c0-4eb4-aa7a-95199aa10624-1",
+              "date": "2026-01-01",
+              "description": "再振替: 年末の外注費 (未払)",
+              "businessRate": 1,
+              "lines": [
+                {
+                  "id": "oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-entry_b7736a8f-48c0-4eb4-aa7a-95199aa10624-1-b",
+                  "side": "debit",
+                  "bookAccountId": "acct_accrued_expense",
+                  "amount": 70000,
+                  "partnerName": "デザイン事務所",
+                  "taxCategoryId": "課税 10%",
+                  "businessCategoryId": "対象外"
+                },
+                {
+                  "id": "oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-entry_b7736a8f-48c0-4eb4-aa7a-95199aa10624-1-p",
+                  "side": "credit",
+                  "bookAccountId": "acct_expense_外注費",
+                  "amount": 70000,
+                  "partnerName": "デザイン事務所",
+                  "taxCategoryId": "課税 10%",
+                  "businessCategoryId": "対象外"
+                }
+              ]
+            },
+            {
+              "id": "oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-1",
+              "date": "2026-01-01",
+              "description": "前払いの家賃の再振替",
+              "businessRate": 1,
+              "lines": [
+                {
+                  "id": "oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-1-d",
+                  "side": "debit",
+                  "bookAccountId": "acct_receivable",
+                  "amount": 30000,
+                  "partnerName": "",
+                  "taxCategoryId": "",
+                  "businessCategoryId": ""
+                },
+                {
+                  "id": "oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-1-c",
+                  "side": "credit",
+                  "bookAccountId": "acct_sales",
+                  "amount": 30000,
+                  "partnerName": "",
+                  "taxCategoryId": "",
+                  "businessCategoryId": ""
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "entries": [
+        {
+          "id": "entry_0145820b-b878-4776-8c4e-668d41ead3c4",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3846fab6-903d-4bdb-92c0-54f04d28cab5",
+          "date": "2026-01-01",
+          "description": "前払いの家賃の再振替",
+          "localId": "virtual:virtual-opening-carryover-oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-1",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:03.762Z",
+          "updatedAt": "2027-01-15T01:00:03.762Z",
+          "lines": [
+            {
+              "id": "eline_bf0f6224-1541-4a8f-80de-2dd3d1b4fba5",
+              "side": "debit",
+              "bookAccountId": "acct_receivable",
+              "amount": 30000,
+              "partnerName": "",
+              "taxCategoryId": "tax_exempt",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_03b1059c-d06a-4017-9a5e-a11550768680",
+              "side": "credit",
+              "bookAccountId": "acct_sales",
+              "amount": 30000,
+              "partnerName": "",
+              "taxCategoryId": "tax_exempt",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_3d2e19eb-fbf4-4c21-9f92-0ec9e19601f2",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3846fab6-903d-4bdb-92c0-54f04d28cab5",
+          "date": "2026-01-01",
+          "description": "再振替: 年末の外注費 (未払)",
+          "localId": "virtual:virtual-opening-carryover-oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-entry_b7736a8f-48c0-4eb4-aa7a-95199aa10624-1",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:03.762Z",
+          "updatedAt": "2027-01-15T01:00:03.762Z",
+          "lines": [
+            {
+              "id": "eline_0df2d1f3-f615-4c7d-8a14-3d8de8466a71",
+              "side": "debit",
+              "bookAccountId": "acct_accrued_expense",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_fc172896-094a-4bdd-9ce9-fa7164b02f4e",
+              "side": "credit",
+              "bookAccountId": "acct_expense_外注費",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_33cd82d5-fc7b-457d-96b8-80be3e9dffcd",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3846fab6-903d-4bdb-92c0-54f04d28cab5",
+          "date": "2026-01-25",
+          "description": "外注費の支払い",
+          "localId": "fixture-2026-01-outsourcing-paid",
+          "businessRate": 1,
+          "createdAt": "2025-12-31T01:00:12.312Z",
+          "updatedAt": "2025-12-31T01:00:12.312Z",
+          "lines": [
+            {
+              "id": "eline_e7edb092-d104-4d4d-8f4c-683be5f10f9b",
+              "side": "debit",
+              "bookAccountId": "acct_accrued_expense",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_42f481e0-da62-4ecf-85bc-743c375c7d0b",
+              "side": "credit",
+              "bookAccountId": "acct_bank",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_c4679170-003d-4116-9b06-d727d35ac996",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3846fab6-903d-4bdb-92c0-54f04d28cab5",
+          "date": "2026-02-10",
+          "description": "制作の売上 (2 月分)",
+          "localId": "fixture-2026-02-sales",
+          "businessRate": 1,
+          "createdAt": "2025-12-31T01:00:12.312Z",
+          "updatedAt": "2025-12-31T01:00:12.312Z",
+          "lines": [
+            {
+              "id": "eline_7332a311-2de4-44b6-bbe3-69fb8c26f6e7",
+              "side": "debit",
+              "bookAccountId": "acct_receivable",
+              "amount": 110000,
+              "partnerName": "サンプル商店",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_5"
+            },
+            {
+              "id": "eline_34c86511-5cdd-484d-bca9-91fd44602264",
+              "side": "credit",
+              "bookAccountId": "acct_sales",
+              "amount": 110000,
+              "partnerName": "サンプル商店",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_5"
+            }
+          ]
+        },
+        {
+          "id": "entry_715408cf-9738-426a-a61a-f6f6cb795af9",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3846fab6-903d-4bdb-92c0-54f04d28cab5",
+          "date": "2026-12-31",
+          "description": "ノートパソコンの減価償却",
+          "localId": "virtual:virtual-fixed-asset-fa_7fbf1b4a-b411-4746-ada0-10a0a3becefa",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:03.762Z",
+          "updatedAt": "2027-01-15T01:00:03.762Z",
+          "lines": [
+            {
+              "id": "eline_9e2c19d6-abbd-404b-b1a4-2fda0e50e7fa",
+              "side": "debit",
+              "bookAccountId": "acct_depreciation",
+              "amount": 60000,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_79aa21b7-1245-4c97-b750-32c34360c9e6",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 60000,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        }
+      ],
+      "fixedAssets": [
+        {
+          "id": "fa_7fbf1b4a-b411-4746-ada0-10a0a3becefa",
+          "fiscalPeriodId": "fp_3846fab6-903d-4bdb-92c0-54f04d28cab5",
+          "name": "ノートパソコン",
+          "acquisitionDate": "2025-02-15",
+          "acquisitionCost": 240000,
+          "usefulLife": 4,
+          "depreciationMethod": "straight_line",
+          "businessRate": 1,
+          "status": "active",
+          "disposalDate": "",
+          "disposalPrice": 0,
+          "bookAccountId": "acct_equipment",
+          "userId": "openkk-original-user",
+          "createdAt": "2025-12-31T01:00:11.848Z",
+          "updatedAt": "2025-12-31T01:00:11.848Z"
+        }
+      ],
+      "entryIdsInStoredOrder": [
+        "entry_33cd82d5-fc7b-457d-96b8-80be3e9dffcd",
+        "entry_c4679170-003d-4116-9b06-d727d35ac996",
+        "entry_0145820b-b878-4776-8c4e-668d41ead3c4",
+        "entry_3d2e19eb-fbf4-4c21-9f92-0ec9e19601f2",
+        "entry_715408cf-9738-426a-a61a-f6f6cb795af9"
+      ],
+      "fixedAssetIdsInStoredOrder": ["fa_7fbf1b4a-b411-4746-ada0-10a0a3becefa"]
+    },
+    {
+      "fiscalPeriod": {
+        "id": "fp_4825b0f8-7259-4530-843a-b5e516ba0c20",
+        "name": "2027年分",
+        "startDate": "2027-01-01",
+        "endDate": "2027-12-31",
+        "phase": "journalizing",
+        "archiveStatus": "active",
+        "settingsCompleted": true,
+        "openingBalancesCompleted": true,
+        "documentsReceivedCompleted": false,
+        "userId": "openkk-original-user",
+        "createdAt": "2027-01-15T01:00:12.259Z",
+        "updatedAt": "2027-01-15T01:00:12.644Z",
+        "opening": {
+          "id": "op-fp_4825b0f8-7259-4530-843a-b5e516ba0c20",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_4825b0f8-7259-4530-843a-b5e516ba0c20",
+          "createdAt": "2027-01-15T01:00:12.259Z",
+          "updatedAt": "2027-01-15T01:00:12.282Z",
+          "openingBalanceLines": [
+            {
+              "id": "a:その他の預金",
+              "accountId": "a:その他の預金",
+              "amount": 356000
+            },
+            {
+              "id": "a:売掛金",
+              "accountId": "a:売掛金",
+              "amount": 140000
+            },
+            {
+              "id": "l:元入金",
+              "accountId": "l:元入金",
+              "amount": 150000
+            }
+          ],
+          "openingJournals": [
+            {
+              "id": "oc-fp_4825b0f8-7259-4530-843a-b5e516ba0c20-entry_3d2e19eb-fbf4-4c21-9f92-0ec9e19601f2-1",
+              "date": "2027-01-01",
+              "description": "再振替: 再振替: 年末の外注費 (未払)",
+              "businessRate": 1,
+              "lines": [
+                {
+                  "id": "oc-fp_4825b0f8-7259-4530-843a-b5e516ba0c20-entry_3d2e19eb-fbf4-4c21-9f92-0ec9e19601f2-1-b",
+                  "side": "credit",
+                  "bookAccountId": "acct_accrued_expense",
+                  "amount": 70000,
+                  "partnerName": "デザイン事務所",
+                  "taxCategoryId": "課税 10%",
+                  "businessCategoryId": "対象外"
+                },
+                {
+                  "id": "oc-fp_4825b0f8-7259-4530-843a-b5e516ba0c20-entry_3d2e19eb-fbf4-4c21-9f92-0ec9e19601f2-1-p",
+                  "side": "debit",
+                  "bookAccountId": "acct_expense_外注費",
+                  "amount": 70000,
+                  "partnerName": "デザイン事務所",
+                  "taxCategoryId": "課税 10%",
+                  "businessCategoryId": "対象外"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "entries": [],
+      "fixedAssets": [
+        {
+          "id": "fa_f0351596-db1a-466f-88b0-d86550d26679",
+          "fiscalPeriodId": "fp_4825b0f8-7259-4530-843a-b5e516ba0c20",
+          "name": "ノートパソコン",
+          "acquisitionDate": "2025-02-15",
+          "acquisitionCost": 240000,
+          "usefulLife": 4,
+          "depreciationMethod": "straight_line",
+          "businessRate": 1,
+          "status": "active",
+          "disposalDate": "",
+          "disposalPrice": 0,
+          "bookAccountId": "acct_equipment",
+          "userId": "openkk-original-user",
+          "createdAt": "2027-01-15T01:00:12.294Z",
+          "updatedAt": "2027-01-15T01:00:12.294Z"
+        }
+      ],
+      "entryIdsInStoredOrder": [],
+      "fixedAssetIdsInStoredOrder": ["fa_f0351596-db1a-466f-88b0-d86550d26679"]
+    },
+    {
+      "fiscalPeriod": {
+        "id": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+        "name": "2025年分",
+        "startDate": "2025-01-01",
+        "endDate": "2025-12-31",
+        "phase": "post_closing",
+        "archiveStatus": "active",
+        "settingsCompleted": true,
+        "openingBalancesCompleted": true,
+        "documentsReceivedCompleted": true,
+        "userId": "openkk-original-user",
+        "createdAt": "2027-01-15T01:00:13.026Z",
+        "updatedAt": "2027-01-15T01:00:13.026Z",
+        "opening": {
+          "id": "op-fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "openingBalanceLines": [],
+          "openingJournals": []
+        }
+      },
+      "entries": [
+        {
+          "id": "entry_1886ac93-702d-4e9f-84f7-bac662631133",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-03-10",
+          "description": "制作の売上 (3 月分)",
+          "localId": "fixture-2025-03-sales",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_37286d5d-10bf-4ea0-9c8d-27544786842a",
+              "side": "debit",
+              "bookAccountId": "acct_bank",
+              "amount": 330000,
+              "partnerName": "サンプル商店",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_5"
+            },
+            {
+              "id": "eline_2f78e334-3c74-4fd7-b5a1-4afaac3a4ad3",
+              "side": "credit",
+              "bookAccountId": "acct_sales",
+              "amount": 330000,
+              "partnerName": "サンプル商店",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_5"
+            }
+          ]
+        },
+        {
+          "id": "entry_864e4de6-79f6-4687-acea-a4aeecee3efd",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-04-02",
+          "description": "機材をまとめて購入",
+          "localId": "fixture-2025-04-supplies",
+          "businessRate": 0.8,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_cc60d98f-983d-4b4e-980f-62f76c842deb",
+              "side": "debit",
+              "bookAccountId": "acct_supplies",
+              "amount": 44000,
+              "partnerName": "",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_75691bce-a85d-44b7-941c-892b5af7f3dc",
+              "side": "credit",
+              "bookAccountId": "acct_bank",
+              "amount": 44000,
+              "partnerName": "",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_095f615e-5549-44f6-9071-24e04177f7b5",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-05-10",
+          "description": "同じ日の仕訳 2",
+          "localId": "fixture-2025-05-same-day-2",
+          "businessRate": 0.8,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_f789277d-4fae-4fcf-a976-4c779c67efb3",
+              "side": "debit",
+              "bookAccountId": "acct_communication",
+              "amount": 2000,
+              "partnerName": "取引先2",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_8d7cda46-f907-4a9d-b32c-3b790e52099c",
+              "side": "credit",
+              "bookAccountId": "acct_cash",
+              "amount": 2000,
+              "partnerName": "取引先2",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_3774d43f-d92b-4df8-a438-24af0416bf7c",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-05-10",
+          "description": "同じ日の仕訳 1",
+          "localId": "fixture-2025-05-same-day-1",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_9021d4c6-0c42-4d5a-a03a-c4b87ccfa0d8",
+              "side": "debit",
+              "bookAccountId": "acct_communication",
+              "amount": 1000,
+              "partnerName": "取引先1",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_7715afa5-5e93-4368-bbc2-b998ab637411",
+              "side": "credit",
+              "bookAccountId": "acct_cash",
+              "amount": 1000,
+              "partnerName": "取引先1",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_dcd2bdeb-18ca-412b-90e0-8261f69a7cab",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-05-10",
+          "description": "同じ日の仕訳 3",
+          "localId": "fixture-2025-05-same-day-3",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_91229b73-4ed6-4cf1-b57b-c1ce9382758b",
+              "side": "debit",
+              "bookAccountId": "acct_communication",
+              "amount": 3000,
+              "partnerName": "取引先3",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_da10cdee-e875-4006-96eb-7ebe81373841",
+              "side": "credit",
+              "bookAccountId": "acct_cash",
+              "amount": 3000,
+              "partnerName": "取引先3",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_bc9d76f8-230c-48f0-8b44-ed3d81aea477",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-06-15",
+          "description": "長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘（終）",
+          "localId": "fixture-2025-06-rent",
+          "businessRate": 0.5,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_a56f8c14-8b1b-49d7-aebc-6e74a194fafb",
+              "side": "debit",
+              "bookAccountId": "acct_rent",
+              "amount": 60000,
+              "partnerName": "大家さん",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_b651c1d1-6380-4386-aa75-9f6004762f64",
+              "side": "credit",
+              "bookAccountId": "acct_bank",
+              "amount": 60000,
+              "partnerName": "大家さん",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_fafc14b6-d0f0-4fa2-9c95-e666773ee53f",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-10-31",
+          "description": "デスクの減価償却",
+          "localId": "virtual:virtual-fixed-asset-fa_6f6e4f99-1f17-465f-bd36-85279ce622a7",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_6c392ab4-461e-460a-bb8b-45b86b2c20fa",
+              "side": "debit",
+              "bookAccountId": "acct_depreciation",
+              "amount": 15624,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_3dd3ac41-835b-41d7-9c43-081e9357293f",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 15624,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_fd20eac9-96d4-4ca8-ad02-af23d038fac0",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-10-31",
+          "description": "デスクの除却",
+          "localId": "virtual:virtual-fixed-asset-retire-fa_6f6e4f99-1f17-465f-bd36-85279ce622a7",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_508ec9a6-98d7-4079-bb99-4bd8baa9d1cc",
+              "side": "debit",
+              "bookAccountId": "acct_expense_固定資産除却損",
+              "amount": 134376,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_4b09fe6e-1ba8-4224-a2f7-1eda6e57d00f",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 134376,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_4ed8fc56-c0a4-42dd-b1f5-ceb65bf0d79e",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-11-30",
+          "description": "カメラの減価償却",
+          "localId": "virtual:virtual-fixed-asset-fa_cd84cc1d-56e8-4280-baf9-0c949f238e72",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_0d7aad32-be65-4288-afbd-9abce7cdfa77",
+              "side": "debit",
+              "bookAccountId": "acct_depreciation",
+              "amount": 54999,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_d86b1188-489d-44f3-a4f4-bc21e1479b51",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 54999,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_f735560e-9b02-4137-85ac-a89080ee056e",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-11-30",
+          "description": "カメラの売却",
+          "localId": "virtual:virtual-fixed-asset-sale-fa_cd84cc1d-56e8-4280-baf9-0c949f238e72",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_76e13ce5-d8c5-4916-a705-500ad3af703e",
+              "side": "debit",
+              "bookAccountId": "acct_bank",
+              "amount": 200000,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_36e42825-4e81-4866-8e8a-33d7bf2021de",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 245001,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_ba42ebe5-44be-4791-bbb3-071837f943ff",
+              "side": "debit",
+              "bookAccountId": "acct_expense_固定資産売却損",
+              "amount": 45001,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_ed2eb61b-3756-42d4-836c-27b833b0a56b",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-12-20",
+          "description": "年末の外注費 (未払)",
+          "localId": "fixture-2025-12-outsourcing",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_80d78ef1-65d7-4a96-a09e-6c160682db53",
+              "side": "debit",
+              "bookAccountId": "acct_expense_外注費",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_0ffc405b-d6dd-4a7b-99f8-68063e1bd939",
+              "side": "credit",
+              "bookAccountId": "acct_accrued_expense",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_7593ff38-43e7-4803-8f5a-0c2313720c47",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-12-31",
+          "description": "家事按分の振替",
+          "localId": "virtual:business-rate-transfer",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_7a78e465-7e80-448f-87b2-0c633b61f9c1",
+              "side": "debit",
+              "bookAccountId": "acct_proprietor_withdrawal",
+              "amount": 39200,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_f8f507ac-2884-4038-ad28-838cca561737",
+              "side": "credit",
+              "bookAccountId": "acct_supplies",
+              "amount": 8800,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_78c3b746-4d5c-4c15-9df2-4a376fde70a9",
+              "side": "credit",
+              "bookAccountId": "acct_communication",
+              "amount": 400,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_82c04165-7fff-444b-8f23-640e5f40d23b",
+              "side": "credit",
+              "bookAccountId": "acct_rent",
+              "amount": 30000,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_97b19179-d84c-498f-a65b-6d20b85cdc3d",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "date": "2025-12-31",
+          "description": "ノートパソコンの減価償却",
+          "localId": "virtual:virtual-fixed-asset-fa_06d8fd96-7a3a-4192-bb02-09c4b77e407e",
+          "businessRate": 1,
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z",
+          "lines": [
+            {
+              "id": "eline_c1506600-05bd-4cab-90f2-49b660f9126a",
+              "side": "debit",
+              "bookAccountId": "acct_depreciation",
+              "amount": 54999,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_f444fec0-0489-444d-a85f-57a3bb04efd4",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 54999,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        }
+      ],
+      "fixedAssets": [
+        {
+          "id": "fa_1f713d89-68ad-4236-b98d-9e3371ec9282",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "name": "ノートパソコン",
+          "acquisitionDate": "2025-02-15",
+          "acquisitionCost": 240000,
+          "usefulLife": 4,
+          "depreciationMethod": "straight_line",
+          "businessRate": 1,
+          "status": "active",
+          "disposalDate": "",
+          "disposalPrice": 0,
+          "bookAccountId": "acct_equipment",
+          "userId": "openkk-original-user",
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z"
+        },
+        {
+          "id": "fa_4fa5bc30-d659-4444-b75d-a323e5e334c2",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "name": "カメラ",
+          "acquisitionDate": "2025-01-05",
+          "acquisitionCost": 300000,
+          "usefulLife": 5,
+          "depreciationMethod": "straight_line",
+          "businessRate": 1,
+          "status": "sold",
+          "disposalDate": "2025-11-30",
+          "disposalPrice": 200000,
+          "bookAccountId": "acct_equipment",
+          "userId": "openkk-original-user",
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z"
+        },
+        {
+          "id": "fa_c385b416-0137-4d97-a6ab-8d867d37e76b",
+          "fiscalPeriodId": "fp_cd9e79d1-5997-477a-8504-a40d38736531",
+          "name": "デスク",
+          "acquisitionDate": "2025-01-20",
+          "acquisitionCost": 150000,
+          "usefulLife": 8,
+          "depreciationMethod": "straight_line",
+          "businessRate": 1,
+          "status": "disposed",
+          "disposalDate": "2025-10-31",
+          "disposalPrice": 0,
+          "bookAccountId": "acct_equipment",
+          "userId": "openkk-original-user",
+          "createdAt": "2027-01-15T01:00:13.026Z",
+          "updatedAt": "2027-01-15T01:00:13.026Z"
+        }
+      ],
+      "entryIdsInStoredOrder": [
+        "entry_1886ac93-702d-4e9f-84f7-bac662631133",
+        "entry_864e4de6-79f6-4687-acea-a4aeecee3efd",
+        "entry_095f615e-5549-44f6-9071-24e04177f7b5",
+        "entry_dcd2bdeb-18ca-412b-90e0-8261f69a7cab",
+        "entry_3774d43f-d92b-4df8-a438-24af0416bf7c",
+        "entry_bc9d76f8-230c-48f0-8b44-ed3d81aea477",
+        "entry_fd20eac9-96d4-4ca8-ad02-af23d038fac0",
+        "entry_fafc14b6-d0f0-4fa2-9c95-e666773ee53f",
+        "entry_4ed8fc56-c0a4-42dd-b1f5-ceb65bf0d79e",
+        "entry_f735560e-9b02-4137-85ac-a89080ee056e",
+        "entry_ed2eb61b-3756-42d4-836c-27b833b0a56b",
+        "entry_7593ff38-43e7-4803-8f5a-0c2313720c47",
+        "entry_97b19179-d84c-498f-a65b-6d20b85cdc3d"
+      ],
+      "fixedAssetIdsInStoredOrder": [
+        "fa_1f713d89-68ad-4236-b98d-9e3371ec9282",
+        "fa_4fa5bc30-d659-4444-b75d-a323e5e334c2",
+        "fa_c385b416-0137-4d97-a6ab-8d867d37e76b"
+      ]
+    },
+    {
+      "fiscalPeriod": {
+        "id": "fp_6a75c22d-8df0-4735-a23b-8305ebd8fef0",
+        "name": "2028年分",
+        "startDate": "2028-01-01",
+        "endDate": "2028-12-31",
+        "phase": "pre_opening",
+        "archiveStatus": "active",
+        "settingsCompleted": false,
+        "openingBalancesCompleted": false,
+        "documentsReceivedCompleted": false,
+        "userId": "openkk-original-user",
+        "createdAt": "2028-06-01T01:00:00.157Z",
+        "updatedAt": "2028-06-01T01:00:00.157Z",
+        "opening": {
+          "id": "op-fp_6a75c22d-8df0-4735-a23b-8305ebd8fef0",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_6a75c22d-8df0-4735-a23b-8305ebd8fef0",
+          "createdAt": "2028-06-01T01:00:00.157Z",
+          "updatedAt": "2028-06-01T01:00:00.157Z",
+          "openingBalanceLines": [],
+          "openingJournals": []
+        }
+      },
+      "entries": [],
+      "fixedAssets": [],
+      "entryIdsInStoredOrder": [],
+      "fixedAssetIdsInStoredOrder": []
+    }
+  ],
+  "zips": {
+    "archive-2025-closed.zip": {
+      "fiscalPeriod": {
+        "id": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+        "name": "2025年分",
+        "startDate": "2025-01-01",
+        "endDate": "2025-12-31",
+        "phase": "post_closing",
+        "archiveStatus": "active",
+        "settingsCompleted": true,
+        "openingBalancesCompleted": true,
+        "documentsReceivedCompleted": true,
+        "userId": "openkk-original-user",
+        "createdAt": "2026-11-28T08:36:13.942Z",
+        "updatedAt": "2026-11-28T08:36:13.942Z",
+        "opening": {
+          "id": "op-fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "openingBalanceLines": [],
+          "openingJournals": []
+        }
+      },
+      "entries": [
+        {
+          "id": "entry_83ff0dbb-a72b-4b53-bb1b-85ea072e15af",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-03-10",
+          "description": "制作の売上 (3 月分)",
+          "localId": "fixture-2025-03-sales",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_f65ee99d-2467-470d-8962-a4b00bd85dcf",
+              "side": "debit",
+              "bookAccountId": "acct_bank",
+              "amount": 330000,
+              "partnerName": "サンプル商店",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_5"
+            },
+            {
+              "id": "eline_e0c0cc57-3629-42eb-81d3-0e071ce8e6b6",
+              "side": "credit",
+              "bookAccountId": "acct_sales",
+              "amount": 330000,
+              "partnerName": "サンプル商店",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_5"
+            }
+          ]
+        },
+        {
+          "id": "entry_b700dba1-3383-41e3-baea-5c565b5b4d42",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-04-02",
+          "description": "機材をまとめて購入",
+          "localId": "fixture-2025-04-supplies",
+          "businessRate": 0.8,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_168af8ae-84c6-4631-8294-781775de3ff9",
+              "side": "debit",
+              "bookAccountId": "acct_supplies",
+              "amount": 44000,
+              "partnerName": "",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_cb5f059d-f87a-4252-81a0-1111cf283e89",
+              "side": "credit",
+              "bookAccountId": "acct_bank",
+              "amount": 44000,
+              "partnerName": "",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_611c900a-1568-4fbd-a0dd-ee0caf69f7fe",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-05-10",
+          "description": "同じ日の仕訳 2",
+          "localId": "fixture-2025-05-same-day-2",
+          "businessRate": 0.8,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_2ff1c6f8-b43f-45f9-a674-df98a31bc33b",
+              "side": "debit",
+              "bookAccountId": "acct_communication",
+              "amount": 2000,
+              "partnerName": "取引先2",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_28ed178a-3f37-447c-8732-9783391ffe29",
+              "side": "credit",
+              "bookAccountId": "acct_cash",
+              "amount": 2000,
+              "partnerName": "取引先2",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_a795e15b-618c-4a44-8bd4-bad1f0f8f2e9",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-05-10",
+          "description": "同じ日の仕訳 3",
+          "localId": "fixture-2025-05-same-day-3",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_ed529f34-637d-4a38-a0ba-dcb748ed582b",
+              "side": "debit",
+              "bookAccountId": "acct_communication",
+              "amount": 3000,
+              "partnerName": "取引先3",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_b99af188-6483-47b0-8da2-183a5d5ff2c8",
+              "side": "credit",
+              "bookAccountId": "acct_cash",
+              "amount": 3000,
+              "partnerName": "取引先3",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_f1d9e4dc-d7fa-412b-894b-b64ee6ff8445",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-05-10",
+          "description": "同じ日の仕訳 1",
+          "localId": "fixture-2025-05-same-day-1",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_7a88e4f2-76d2-4c29-bb88-d301ce9217a7",
+              "side": "debit",
+              "bookAccountId": "acct_communication",
+              "amount": 1000,
+              "partnerName": "取引先1",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_6f7194a5-1284-4bb4-8bdc-6e921ecaac1b",
+              "side": "credit",
+              "bookAccountId": "acct_cash",
+              "amount": 1000,
+              "partnerName": "取引先1",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_6034e447-82e8-46d0-9ffb-350e6e303cf4",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-06-15",
+          "description": "長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘要のための文章です。長い摘（終）",
+          "localId": "fixture-2025-06-rent",
+          "businessRate": 0.5,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_59783fe3-006b-45f8-9371-4493f4f621c6",
+              "side": "debit",
+              "bookAccountId": "acct_rent",
+              "amount": 60000,
+              "partnerName": "大家さん",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_e1699df6-1d25-4e09-9935-dee0158db7c5",
+              "side": "credit",
+              "bookAccountId": "acct_bank",
+              "amount": 60000,
+              "partnerName": "大家さん",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_7bbfe2bf-2c7e-4540-a141-7582f14003a5",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-10-31",
+          "description": "デスクの除却",
+          "localId": "virtual:virtual-fixed-asset-retire-fa_6f6e4f99-1f17-465f-bd36-85279ce622a7",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_7a2600eb-baae-42f8-95cc-cba325f08d31",
+              "side": "debit",
+              "bookAccountId": "acct_expense_固定資産除却損",
+              "amount": 134376,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_1dab7d84-3fd5-4c25-a7a7-7efe2d4c0fd8",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 134376,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_b2c6fc97-cca8-42fa-b384-2ef2e7a789ed",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-10-31",
+          "description": "デスクの減価償却",
+          "localId": "virtual:virtual-fixed-asset-fa_6f6e4f99-1f17-465f-bd36-85279ce622a7",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_eae3af01-3a8d-4f69-a894-47bcd13d259e",
+              "side": "debit",
+              "bookAccountId": "acct_depreciation",
+              "amount": 15624,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_77f4bed9-615a-4ca4-8326-c45cc5695ad9",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 15624,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_1c294ab5-5620-4736-aea9-15c4e7935a72",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-11-30",
+          "description": "カメラの減価償却",
+          "localId": "virtual:virtual-fixed-asset-fa_cd84cc1d-56e8-4280-baf9-0c949f238e72",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_f958b324-0724-475c-87e0-aa84b56e738a",
+              "side": "debit",
+              "bookAccountId": "acct_depreciation",
+              "amount": 54999,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_57abf30c-0e59-4996-8aa3-e13887accf28",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 54999,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_dd975e36-f821-4ddf-a0f3-105d853e838b",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-11-30",
+          "description": "カメラの売却",
+          "localId": "virtual:virtual-fixed-asset-sale-fa_cd84cc1d-56e8-4280-baf9-0c949f238e72",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_8bfebe77-015b-488e-9d2f-5a60f2a73db2",
+              "side": "debit",
+              "bookAccountId": "acct_bank",
+              "amount": 200000,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_b2a9400c-9e04-411d-893a-b209f1a84d55",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 245001,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_b7891c3d-23cf-4809-9f8f-fb8c60accdc8",
+              "side": "debit",
+              "bookAccountId": "acct_expense_固定資産売却損",
+              "amount": 45001,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_32a574e1-f56e-4a8e-9145-0b014e8c0a6c",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-12-20",
+          "description": "年末の外注費 (未払)",
+          "localId": "fixture-2025-12-outsourcing",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_e412bada-3e91-44a6-822e-90d21f113f38",
+              "side": "debit",
+              "bookAccountId": "acct_expense_外注費",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_1e8fff42-caff-49f9-9374-c48aafbfe1c3",
+              "side": "credit",
+              "bookAccountId": "acct_accrued_expense",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_9e04aa34-aeb3-44e7-90d4-0e8842f29f6a",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-12-31",
+          "description": "ノートパソコンの減価償却",
+          "localId": "virtual:virtual-fixed-asset-fa_06d8fd96-7a3a-4192-bb02-09c4b77e407e",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_bcd97574-cdc6-41fc-b85d-c57e6c2e159b",
+              "side": "debit",
+              "bookAccountId": "acct_depreciation",
+              "amount": 54999,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_3bbeb680-2308-4401-93ce-9a9fc4c95647",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 54999,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_ec3ff92f-9cd0-498b-9a82-d9666083a34b",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "date": "2025-12-31",
+          "description": "家事按分の振替",
+          "localId": "virtual:business-rate-transfer",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z",
+          "lines": [
+            {
+              "id": "eline_9195cdf3-f899-493a-be90-b5d3437525cc",
+              "side": "debit",
+              "bookAccountId": "acct_proprietor_withdrawal",
+              "amount": 39200,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_0a2c258b-f4e0-4054-a79d-2fcd5ab5c00f",
+              "side": "credit",
+              "bookAccountId": "acct_supplies",
+              "amount": 8800,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_44960eb0-318e-4b71-a5d0-12df9eba4dd4",
+              "side": "credit",
+              "bookAccountId": "acct_communication",
+              "amount": 400,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_a8c181ed-0bfa-4258-9b72-fba20feb8c3a",
+              "side": "credit",
+              "bookAccountId": "acct_rent",
+              "amount": 30000,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        }
+      ],
+      "fixedAssets": [
+        {
+          "id": "fa_21615a06-6a65-4901-906c-62bb3597c681",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "name": "ノートパソコン",
+          "acquisitionDate": "2025-02-15",
+          "acquisitionCost": 240000,
+          "usefulLife": 4,
+          "depreciationMethod": "straight_line",
+          "businessRate": 1,
+          "status": "active",
+          "disposalDate": "",
+          "disposalPrice": 0,
+          "bookAccountId": "acct_equipment",
+          "userId": "openkk-original-user",
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z"
+        },
+        {
+          "id": "fa_c2736c62-e723-4938-bc0b-5d8aaed5afec",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "name": "デスク",
+          "acquisitionDate": "2025-01-20",
+          "acquisitionCost": 150000,
+          "usefulLife": 8,
+          "depreciationMethod": "straight_line",
+          "businessRate": 1,
+          "status": "disposed",
+          "disposalDate": "2025-10-31",
+          "disposalPrice": 0,
+          "bookAccountId": "acct_equipment",
+          "userId": "openkk-original-user",
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z"
+        },
+        {
+          "id": "fa_c3eef412-f6a5-4db7-80b7-5214a7a59be5",
+          "fiscalPeriodId": "fp_3500abb0-2a7d-46a8-a8fd-54a1496e6273",
+          "name": "カメラ",
+          "acquisitionDate": "2025-01-05",
+          "acquisitionCost": 300000,
+          "usefulLife": 5,
+          "depreciationMethod": "straight_line",
+          "businessRate": 1,
+          "status": "sold",
+          "disposalDate": "2025-11-30",
+          "disposalPrice": 200000,
+          "bookAccountId": "acct_equipment",
+          "userId": "openkk-original-user",
+          "createdAt": "2026-11-28T08:36:13.942Z",
+          "updatedAt": "2026-11-28T08:36:13.942Z"
+        }
+      ],
+      "entryIdsInStoredOrder": [
+        "entry_83ff0dbb-a72b-4b53-bb1b-85ea072e15af",
+        "entry_b700dba1-3383-41e3-baea-5c565b5b4d42",
+        "entry_611c900a-1568-4fbd-a0dd-ee0caf69f7fe",
+        "entry_a795e15b-618c-4a44-8bd4-bad1f0f8f2e9",
+        "entry_f1d9e4dc-d7fa-412b-894b-b64ee6ff8445",
+        "entry_6034e447-82e8-46d0-9ffb-350e6e303cf4",
+        "entry_7bbfe2bf-2c7e-4540-a141-7582f14003a5",
+        "entry_b2c6fc97-cca8-42fa-b384-2ef2e7a789ed",
+        "entry_1c294ab5-5620-4736-aea9-15c4e7935a72",
+        "entry_dd975e36-f821-4ddf-a0f3-105d853e838b",
+        "entry_32a574e1-f56e-4a8e-9145-0b014e8c0a6c",
+        "entry_ec3ff92f-9cd0-498b-9a82-d9666083a34b",
+        "entry_9e04aa34-aeb3-44e7-90d4-0e8842f29f6a"
+      ],
+      "fixedAssetIdsInStoredOrder": [
+        "fa_21615a06-6a65-4901-906c-62bb3597c681",
+        "fa_c3eef412-f6a5-4db7-80b7-5214a7a59be5",
+        "fa_c2736c62-e723-4938-bc0b-5d8aaed5afec"
+      ]
+    },
+    "archive-2026-carried.zip": {
+      "fiscalPeriod": {
+        "id": "fp_51a62ad3-9823-448c-bdf9-2e505c3a224c",
+        "name": "2026年分",
+        "startDate": "2026-01-01",
+        "endDate": "2026-12-31",
+        "phase": "post_closing",
+        "archiveStatus": "active",
+        "settingsCompleted": true,
+        "openingBalancesCompleted": true,
+        "documentsReceivedCompleted": true,
+        "userId": "openkk-original-user",
+        "createdAt": "2026-11-28T08:36:13.950Z",
+        "updatedAt": "2026-11-28T08:36:13.950Z",
+        "opening": {
+          "id": "op-fp_51a62ad3-9823-448c-bdf9-2e505c3a224c",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_51a62ad3-9823-448c-bdf9-2e505c3a224c",
+          "createdAt": "2026-11-28T08:36:13.950Z",
+          "updatedAt": "2026-11-28T08:36:13.950Z",
+          "openingBalanceLines": [
+            {
+              "id": "a:その他の預金",
+              "accountId": "a:その他の預金",
+              "amount": 426000
+            },
+            {
+              "id": "l:未払金",
+              "accountId": "l:未払金",
+              "amount": 70000
+            }
+          ],
+          "openingJournals": [
+            {
+              "id": "oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-entry_b7736a8f-48c0-4eb4-aa7a-95199aa10624-1",
+              "date": "2026-01-01",
+              "description": "再振替: 年末の外注費 (未払)",
+              "businessRate": 1,
+              "lines": [
+                {
+                  "id": "oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-entry_b7736a8f-48c0-4eb4-aa7a-95199aa10624-1-b",
+                  "side": "debit",
+                  "bookAccountId": "acct_accrued_expense",
+                  "amount": 70000,
+                  "partnerName": "デザイン事務所",
+                  "taxCategoryId": "課税 10%",
+                  "businessCategoryId": "対象外"
+                },
+                {
+                  "id": "oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-entry_b7736a8f-48c0-4eb4-aa7a-95199aa10624-1-p",
+                  "side": "credit",
+                  "bookAccountId": "acct_expense_外注費",
+                  "amount": 70000,
+                  "partnerName": "デザイン事務所",
+                  "taxCategoryId": "課税 10%",
+                  "businessCategoryId": "対象外"
+                }
+              ]
+            },
+            {
+              "id": "oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-1",
+              "date": "2026-01-01",
+              "description": "前払いの家賃の再振替",
+              "businessRate": 1,
+              "lines": [
+                {
+                  "id": "oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-1-d",
+                  "side": "debit",
+                  "bookAccountId": "acct_receivable",
+                  "amount": 30000,
+                  "partnerName": "",
+                  "taxCategoryId": "",
+                  "businessCategoryId": ""
+                },
+                {
+                  "id": "oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-1-c",
+                  "side": "credit",
+                  "bookAccountId": "acct_sales",
+                  "amount": 30000,
+                  "partnerName": "",
+                  "taxCategoryId": "",
+                  "businessCategoryId": ""
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "entries": [
+        {
+          "id": "entry_b57671ef-cd0f-4b2c-b471-3879cac02858",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_51a62ad3-9823-448c-bdf9-2e505c3a224c",
+          "date": "2026-01-01",
+          "description": "前払いの家賃の再振替",
+          "localId": "virtual:virtual-opening-carryover-oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-1",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.950Z",
+          "updatedAt": "2026-11-28T08:36:13.950Z",
+          "lines": [
+            {
+              "id": "eline_874f9efa-b3f4-4162-a328-228edeafbda0",
+              "side": "debit",
+              "bookAccountId": "acct_receivable",
+              "amount": 30000,
+              "partnerName": "",
+              "taxCategoryId": "tax_exempt",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_9880959a-7bc1-4ec5-be5d-31c445d03452",
+              "side": "credit",
+              "bookAccountId": "acct_sales",
+              "amount": 30000,
+              "partnerName": "",
+              "taxCategoryId": "tax_exempt",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_f1f86ac3-d587-4666-9edb-30550fa801a5",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_51a62ad3-9823-448c-bdf9-2e505c3a224c",
+          "date": "2026-01-01",
+          "description": "再振替: 年末の外注費 (未払)",
+          "localId": "virtual:virtual-opening-carryover-oc-fp_3846fab6-903d-4bdb-92c0-54f04d28cab5-entry_b7736a8f-48c0-4eb4-aa7a-95199aa10624-1",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.950Z",
+          "updatedAt": "2026-11-28T08:36:13.950Z",
+          "lines": [
+            {
+              "id": "eline_0f453845-aa45-4593-8c9e-1223b033be13",
+              "side": "debit",
+              "bookAccountId": "acct_accrued_expense",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_1d1a8e15-3bf8-469a-b4d8-8f272cd2fe56",
+              "side": "credit",
+              "bookAccountId": "acct_expense_外注費",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_93f268c2-f04e-4724-ad13-26fa539fb2aa",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_51a62ad3-9823-448c-bdf9-2e505c3a224c",
+          "date": "2026-01-25",
+          "description": "外注費の支払い",
+          "localId": "fixture-2026-01-outsourcing-paid",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.950Z",
+          "updatedAt": "2026-11-28T08:36:13.950Z",
+          "lines": [
+            {
+              "id": "eline_8e27e609-802b-4184-ac87-5c301b71f285",
+              "side": "debit",
+              "bookAccountId": "acct_accrued_expense",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_2a32fcc2-4c8d-4502-88c9-9aa1f22b773f",
+              "side": "credit",
+              "bookAccountId": "acct_bank",
+              "amount": 70000,
+              "partnerName": "デザイン事務所",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        },
+        {
+          "id": "entry_9987a98b-13c6-40b1-9733-e13edca1fb8a",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_51a62ad3-9823-448c-bdf9-2e505c3a224c",
+          "date": "2026-02-10",
+          "description": "制作の売上 (2 月分)",
+          "localId": "fixture-2026-02-sales",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.950Z",
+          "updatedAt": "2026-11-28T08:36:13.950Z",
+          "lines": [
+            {
+              "id": "eline_ddf98109-fdcd-450c-a039-5dcdc9c46060",
+              "side": "debit",
+              "bookAccountId": "acct_receivable",
+              "amount": 110000,
+              "partnerName": "サンプル商店",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_5"
+            },
+            {
+              "id": "eline_92713bc3-8628-41d9-a384-ab075b1d86ed",
+              "side": "credit",
+              "bookAccountId": "acct_sales",
+              "amount": 110000,
+              "partnerName": "サンプル商店",
+              "taxCategoryId": "tax_10",
+              "businessCategoryId": "biz_5"
+            }
+          ]
+        },
+        {
+          "id": "entry_3e4631b4-3a9b-4836-a48e-ae8af4fcc776",
+          "userId": "openkk-original-user",
+          "fiscalPeriodId": "fp_51a62ad3-9823-448c-bdf9-2e505c3a224c",
+          "date": "2026-12-31",
+          "description": "ノートパソコンの減価償却",
+          "localId": "virtual:virtual-fixed-asset-fa_7fbf1b4a-b411-4746-ada0-10a0a3becefa",
+          "businessRate": 1,
+          "createdAt": "2026-11-28T08:36:13.950Z",
+          "updatedAt": "2026-11-28T08:36:13.950Z",
+          "lines": [
+            {
+              "id": "eline_e219bcc9-b00f-4678-ad51-81dc07b9be07",
+              "side": "debit",
+              "bookAccountId": "acct_depreciation",
+              "amount": 60000,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            },
+            {
+              "id": "eline_582f76bf-ea6a-409b-8217-465a170aba51",
+              "side": "credit",
+              "bookAccountId": "acct_equipment",
+              "amount": 60000,
+              "partnerName": "",
+              "taxCategoryId": "tax_out_of_scope",
+              "businessCategoryId": "biz_none"
+            }
+          ]
+        }
+      ],
+      "fixedAssets": [
+        {
+          "id": "fa_b500bf39-6985-4516-a806-bf679405d490",
+          "fiscalPeriodId": "fp_51a62ad3-9823-448c-bdf9-2e505c3a224c",
+          "name": "ノートパソコン",
+          "acquisitionDate": "2025-02-15",
+          "acquisitionCost": 240000,
+          "usefulLife": 4,
+          "depreciationMethod": "straight_line",
+          "businessRate": 1,
+          "status": "active",
+          "disposalDate": "",
+          "disposalPrice": 0,
+          "bookAccountId": "acct_equipment",
+          "userId": "openkk-original-user",
+          "createdAt": "2026-11-28T08:36:13.950Z",
+          "updatedAt": "2026-11-28T08:36:13.950Z"
+        }
+      ],
+      "entryIdsInStoredOrder": [
+        "entry_b57671ef-cd0f-4b2c-b471-3879cac02858",
+        "entry_f1f86ac3-d587-4666-9edb-30550fa801a5",
+        "entry_93f268c2-f04e-4724-ad13-26fa539fb2aa",
+        "entry_9987a98b-13c6-40b1-9733-e13edca1fb8a",
+        "entry_3e4631b4-3a9b-4836-a48e-ae8af4fcc776"
+      ],
+      "fixedAssetIdsInStoredOrder": ["fa_b500bf39-6985-4516-a806-bf679405d490"]
+    }
+  }
+}

@@ -1,20 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
   buildFiscalPeriodArchivePayload,
-  createFiscalPeriodArchiveZip,
-  readFiscalPeriodArchiveZip,
-} from "../packages/client-domain/src/index.js";
-import { createMemoryDbAdapter } from "../packages/memory-db-adapter/src/index.js";
-import { buildExpectedClosingEntries } from "../packages/server-domain/src/index.js";
-import { createOpenkkServer } from "../packages/server/src/index.js";
+  readLegacyArchiveZip,
+} from "../packages/driver/src/domain/index.js";
 
-describe("archive text preservation", () => {
+import { createLegacyArchiveZip } from "../packages/driver/test-support/legacy/legacy-archive-zip.js";
+import { createMemoryDb } from "../packages/db-shared/src/memory/index.js";
+import { buildExpectedClosingEntries } from "../packages/engine/src/domain/index.js";
+import { createOpenkkBackendApi } from "../packages/backend-api/src/index.js";
+
+describe("long text in an archive zip of an earlier version", () => {
   it.each([1, 2] as const)(
     "restores and re-exports long stored text from a version %i archive",
     async (version) => {
       const text = "保存済みの文字列".repeat(100);
-      const db = await createMemoryDbAdapter(null);
-      const source = createOpenkkServer(db, { userId: "user-1" });
+      const db = (await createMemoryDb(null)).db;
+      const source = createOpenkkBackendApi(db, { userId: "user-1" });
       let period = await db.fiscalPeriods.create("user-1", {
         name: text,
         startDate: "2026-01-01",
@@ -31,6 +32,9 @@ describe("archive text preservation", () => {
       await db.fiscalPeriods.start(period.id);
       period = await db.fiscalPeriods.patch(period.id, {
         openingBalancesCompleted: true,
+      });
+      period = {
+        ...period,
         opening: {
           ...period.opening,
           journals: [
@@ -46,7 +50,7 @@ describe("archive text preservation", () => {
             },
           ],
         },
-      });
+      };
       await db.entries.create("user-1", period.id, {
         date: period.startDate,
         description: text,
@@ -60,6 +64,8 @@ describe("archive text preservation", () => {
         acquisitionCost: 120_000,
         usefulLife: 4,
         depreciationMethod: "straight_line",
+        depreciationRate: 0.25,
+        openingBookValue: null,
         businessRate: 1,
         bookAccountId: "acct_equipment",
       });
@@ -77,11 +83,11 @@ describe("archive text preservation", () => {
           openingJournals: period.opening.journals,
         };
       }
-      const target = createOpenkkServer(await createMemoryDbAdapter(null), {
+      const target = createOpenkkBackendApi((await createMemoryDb(null)).db, {
         userId: "user-1",
       });
       const restored = await target.fiscalPeriods.importArchived(
-        readFiscalPeriodArchiveZip(createFiscalPeriodArchiveZip(payload)),
+        readLegacyArchiveZip(createLegacyArchiveZip(payload)),
       );
       const entries = await target.entries.getAll(restored.id);
       const fixedAssets = await target.fixedAssets.getAll(restored.id);
@@ -101,18 +107,19 @@ describe("archive text preservation", () => {
         fixedAssets,
         closings: [],
       });
-      const reimportedServer = createOpenkkServer(
-        await createMemoryDbAdapter(null),
+      const reimportedBackendApi = createOpenkkBackendApi(
+        (await createMemoryDb(null)).db,
         {
           userId: "user-1",
         },
       );
-      const reimported = await reimportedServer.fiscalPeriods.importArchived(
-        readFiscalPeriodArchiveZip(createFiscalPeriodArchiveZip(reExported)),
-      );
+      const reimported =
+        await reimportedBackendApi.fiscalPeriods.importArchived(
+          readLegacyArchiveZip(createLegacyArchiveZip(reExported)),
+        );
       expect(reimported.name).toBe(text);
       expect(
-        await reimportedServer.entries.getAll(reimported.id),
+        await reimportedBackendApi.entries.getAll(reimported.id),
       ).toMatchObject([{ description: text, lines }]);
       await target.preClosings.run(restored.id);
       const closed = await target.closings.run(

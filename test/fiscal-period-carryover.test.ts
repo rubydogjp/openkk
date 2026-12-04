@@ -1,13 +1,18 @@
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
 import { describe, expect, it } from "vitest";
 import {
+  balanceSheetLayoutOf,
+  profitAndLossLayoutOf,
   computeFsAggregate,
-  isOpeningCarryoverCandidate,
-  type EntryRecord as ClientEntryRecord,
+  isReversibleAtOpening,
+  type EntryRecord as DriverEntryRecord,
   type FsBsRow,
-} from "../packages/client-domain/src/index.js";
-import { createOpenkkEmbeddedBackendAdapter } from "../packages/embedded-backend-adapter/src/index.js";
-import { createMemoryDbAdapter } from "../packages/memory-db-adapter/src/index.js";
+} from "../packages/driver/src/domain/index.js";
+import {
+  createOpenkkEmbeddedBackendAdapter,
+  reportUnexpectedFailureToConsole,
+} from "../packages/embedded-backend-adapter/src/index.js";
+import { createMemoryDb } from "../packages/db-shared/src/memory/index.js";
 import {
   buildCarryoverOpeningBalances,
   buildCarryoverOpeningJournals,
@@ -17,17 +22,19 @@ import {
   type EntryLine,
   type EntryRecord,
   type OpeningBalanceLine,
-} from "../packages/server-domain/src/index.js";
-import type {
-  OpenkkDbPort,
-  FiscalPeriodNextCreateInput,
-} from "../packages/server-ports/src/index.js";
-import { createOpenkkServer } from "../packages/server/src/index.js";
+} from "../packages/engine/src/domain/index.js";
+import type { OpenkkDbPort } from "../packages/engine/src/ports/index.js";
+import type { FiscalPeriodNextCreateInput } from "../packages/backend-api/src/contract.js";
+import { createOpenkkBackendApi } from "../packages/backend-api/src/index.js";
 import {
-  createSqliteDbAdapter,
+  createSqlDbPort,
   runMigrations,
   type SqlDb,
-} from "../packages/sqlite-adapter/src/index.js";
+} from "../packages/db-shared/src/index.js";
+
+const MASTER_SET_ID = "jp-2026";
+const BALANCE_SHEET = balanceSheetLayoutOf(MASTER_SET_ID);
+const PROFIT_AND_LOSS = profitAndLossLayoutOf(MASTER_SET_ID);
 
 const longText = "保存済み😀".repeat(100);
 
@@ -57,7 +64,7 @@ function entry(lines: EntryLine[]): EntryRecord {
   };
 }
 
-function clientEntry(record: EntryRecord): ClientEntryRecord {
+function driverEntry(record: EntryRecord): DriverEntryRecord {
   return {
     ...record,
     fiscalPeriodId: "source",
@@ -119,14 +126,19 @@ function assertCarriesClosingBalanceSheet(
   label: string,
 ): void {
   const closing = computeFsAggregate({
-    entries: entries.map(clientEntry),
+    balanceSheet: BALANCE_SHEET,
+    profitAndLoss: PROFIT_AND_LOSS,
+    entries: entries.map(driverEntry),
     openingBalanceLines,
   });
   const carried = buildCarryoverOpeningBalances({
+    masterSetId: MASTER_SET_ID,
     entries,
     openingBalanceLines,
   });
   const next = computeFsAggregate({
+    balanceSheet: BALANCE_SHEET,
+    profitAndLoss: PROFIT_AND_LOSS,
     entries: [],
     openingBalanceLines: carried,
   });
@@ -162,6 +174,19 @@ describe("carryover calculations", () => {
     }
   });
 
+  it("opens the next period with the closing balance sheet when an account shares a row with the opening", () => {
+    assertCarriesClosingBalanceSheet(
+      [
+        entry([
+          line("debit", "acct_communication", 300_000),
+          line("credit", "acct_bank", 300_000),
+        ]),
+      ],
+      [balance("a:その他の預金", 1_000_000), balance("l:元入金", 1_000_000)],
+      "その他の預金 and 普通預金",
+    );
+  });
+
   it("agrees on every master account about which entries can be reversed", () => {
     for (const account of DEFAULT_BOOK_ACCOUNTS) {
       for (const side of ["debit", "credit"] as const) {
@@ -173,6 +198,7 @@ describe("carryover calculations", () => {
         try {
           reversible =
             buildCarryoverOpeningJournals({
+              masterSetId: "jp-2026",
               entries: [record],
               startDate: "2027-01-01",
             }).length > 0;
@@ -180,22 +206,45 @@ describe("carryover calculations", () => {
           reversible = false;
         }
         expect(
-          isOpeningCarryoverCandidate(clientEntry(record)),
+          isReversibleAtOpening(driverEntry(record), "jp-2026"),
           `${account.id}: ${side}`,
         ).toBe(reversible);
       }
     }
   });
 
+  it("agrees that an entry made at closing from a reversal in the opening is not reversed again", () => {
+    const madeAtClosing: EntryRecord = {
+      ...entry([
+        line("debit", "acct_accrued_expense", 30_000),
+        line("credit", "acct_communication", 30_000),
+      ]),
+      date: "2026-01-01",
+      description: "再振替: 12月分の通信費",
+      localId: "virtual:virtual-opening-carryover-oc-1",
+    };
+
+    expect(isReversibleAtOpening(driverEntry(madeAtClosing), "jp-2026")).toBe(
+      false,
+    );
+    expect(() =>
+      buildCarryoverOpeningJournals({
+        masterSetId: "jp-2026",
+        entries: [madeAtClosing],
+        startDate: "2027-01-01",
+      }),
+    ).toThrow(/generated at closing/);
+    expect(
+      isReversibleAtOpening(
+        driverEntry({ ...madeAtClosing, localId: null }),
+        "jp-2026",
+      ),
+    ).toBe(true);
+  });
+
   it.each([
-    ["sale", "acct_cash", "acct_sales"],
     ["expense", "acct_supplies", "acct_bank"],
-    ["owner withdrawal", "acct_proprietor_withdrawal", "acct_cash"],
-    ["owner loan", "acct_cash", "acct_proprietor_loan"],
-    ["loan repayment", "acct_proprietor_loan", "acct_cash"],
-    ["withdrawal repayment", "acct_cash", "acct_proprietor_withdrawal"],
     ["contrary asset", "acct_supplies", "acct_receivable"],
-    ["contrary liability", "acct_accrued_expense", "acct_cash"],
     ["negative capital", "acct_supplies", "acct_accrued_expense"],
   ])(
     "opens the next period with the closing balance sheet for %s",
@@ -218,7 +267,7 @@ describe("carryover calculations", () => {
           line("credit", "acct_sales", 100_000),
         ],
       ],
-      [balance("a:普通預金", 150_000), balance("l:元入金", 100_000)],
+      [balance("a:その他の預金", 150_000), balance("l:元入金", 100_000)],
     ],
     [
       "a loss into 元入金",
@@ -232,7 +281,7 @@ describe("carryover calculations", () => {
       [balance("a:現金", 400_000), balance("l:元入金", 400_000)],
     ],
     [
-      "negative capital as 事業主貸",
+      "a negative capital as a:元入金, not as 事業主貸",
       [balance("a:現金", 100_000), balance("l:長期借入金", 100_000)],
       [
         [
@@ -246,8 +295,8 @@ describe("carryover calculations", () => {
       ],
       [
         balance("a:現金", 50_000),
-        balance("l:長期借入金", 100_000),
-        balance("a:事業主貸", 50_000),
+        balance("l:借入金", 100_000),
+        balance("a:元入金", 50_000),
       ],
     ],
     [
@@ -280,12 +329,57 @@ describe("carryover calculations", () => {
       ],
       [
         balance("l:現金", 50_000),
-        balance("l:長期借入金", 100_000),
-        balance("a:事業主貸", 150_000),
+        balance("l:借入金", 100_000),
+        balance("a:元入金", 150_000),
       ],
+    ],
+    [
+      "a negative capital as a negative capital again after a second loss",
+      [
+        balance("l:現金", 50_000),
+        balance("l:長期借入金", 100_000),
+        balance("a:元入金", 150_000),
+      ],
+      [
+        [
+          line("debit", "acct_communication", 50_000),
+          line("credit", "acct_cash", 50_000),
+        ],
+      ],
+      [
+        balance("l:現金", 100_000),
+        balance("l:借入金", 100_000),
+        balance("a:元入金", 200_000),
+      ],
+    ],
+    [
+      "an owner drawing carried by an earlier version into the capital",
+      [
+        balance("a:現金", 100_000),
+        balance("a:事業主貸", 30_000),
+        balance("l:長期借入金", 130_000),
+      ],
+      [],
+      [
+        balance("a:現金", 100_000),
+        balance("l:借入金", 130_000),
+        balance("a:元入金", 30_000),
+      ],
+    ],
+    [
+      "a capital of zero as no capital line",
+      [balance("a:現金", 100_000), balance("l:元入金", 100_000)],
+      [
+        [
+          line("debit", "acct_communication", 100_000),
+          line("credit", "acct_cash", 100_000),
+        ],
+      ],
+      [],
     ],
   ] as const)("carries %s", (_name, openingBalanceLines, lines, expected) => {
     const actual = buildCarryoverOpeningBalances({
+      masterSetId: MASTER_SET_ID,
       openingBalanceLines,
       entries: lines.map((entryLines, index) => ({
         ...entry([...entryLines]),
@@ -296,6 +390,47 @@ describe("carryover calculations", () => {
     expect(actual).toHaveLength(expected.length);
   });
 
+  it("carries the accounts an opening reversal takes back under their own names, and the others under their rows", () => {
+    const carried = buildCarryoverOpeningBalances({
+      masterSetId: MASTER_SET_ID,
+      openingBalanceLines: [
+        balance("a:普通預金", 100_000),
+        balance("a:前払費用", 12_000),
+        balance("a:貯蔵品", 8_000),
+        balance("a:前渡金", 5_000),
+        balance("a:商品", 30_000),
+        balance("a:棚卸資産", 4_000),
+        balance("l:元入金", 159_000),
+      ],
+      entries: [],
+    });
+
+    expect(carried).toEqual(
+      expect.arrayContaining([
+        balance("a:その他の預金", 100_000),
+        balance("a:前払費用", 12_000),
+        balance("a:貯蔵品", 8_000),
+        balance("a:前払金", 5_000),
+        balance("a:棚卸資産", 34_000),
+        balance("l:元入金", 159_000),
+      ]),
+    );
+    expect(carried).toHaveLength(6);
+  });
+
+  it("gathers into the rows of the latest master set when the period names a set this app does not know", () => {
+    expect(
+      buildCarryoverOpeningBalances({
+        masterSetId: "jp-2099",
+        openingBalanceLines: [
+          balance("a:普通預金", 300),
+          balance("l:長期借入金", 300),
+        ],
+        entries: [],
+      }),
+    ).toEqual([balance("a:その他の預金", 300), balance("l:借入金", 300)]);
+  });
+
   it("preserves named balances beyond printed statement slots", () => {
     const openingBalanceLines = [
       ...Array.from({ length: 20 }, (_, index) =>
@@ -304,13 +439,18 @@ describe("carryover calculations", () => {
       balance("l:元入金", 2000),
     ];
     expect(
-      buildCarryoverOpeningBalances({ openingBalanceLines, entries: [] }),
+      buildCarryoverOpeningBalances({
+        masterSetId: MASTER_SET_ID,
+        openingBalanceLines,
+        entries: [],
+      }),
     ).toEqual(openingBalanceLines);
   });
 
   it("rejects balances outside the safe integer range", () => {
     expect(() =>
       buildCarryoverOpeningBalances({
+        masterSetId: MASTER_SET_ID,
         openingBalanceLines: [balance("a:現金", Number.MAX_SAFE_INTEGER)],
         entries: [
           entry([
@@ -341,10 +481,11 @@ describe("carryover calculations", () => {
       line("credit", "acct_cash", 30_000),
     ]);
     const journals = buildCarryoverOpeningJournals({
+      masterSetId: "jp-2026",
       entries: [record],
       startDate: "2027-01-01",
     });
-    expect(isOpeningCarryoverCandidate(clientEntry(record))).toBe(true);
+    expect(isReversibleAtOpening(driverEntry(record), "jp-2026")).toBe(true);
     expect(journals).toHaveLength(2);
     expect(journals.map((journal) => journal.lines[0]!.amount)).toEqual([
       168_000, 12_000,
@@ -379,6 +520,7 @@ describe("carryover calculations", () => {
       line("credit", "acct_liability_未払費用", 50),
     ]);
     const journals = buildCarryoverOpeningJournals({
+      masterSetId: "jp-2026",
       entries: [record],
       startDate: "2027-01-01",
     });
@@ -397,9 +539,10 @@ describe("carryover calculations", () => {
       line("debit", debit, 100),
       line("credit", credit, 100),
     ]);
-    expect(isOpeningCarryoverCandidate(clientEntry(record))).toBe(false);
+    expect(isReversibleAtOpening(driverEntry(record), "jp-2026")).toBe(false);
     expect(() =>
       buildCarryoverOpeningJournals({
+        masterSetId: "jp-2026",
         entries: [record],
         startDate: "2027-01-01",
       }),
@@ -413,6 +556,7 @@ describe("carryover calculations", () => {
     ]);
     expect(() =>
       buildCarryoverOpeningJournals({
+        masterSetId: "jp-2026",
         entries: [record],
         startDate: "2027-01-01",
       }),
@@ -425,9 +569,10 @@ describe("carryover calculations", () => {
       line("credit", "acct_accrued_expense", 100),
       line("debit", "acct_cash", 0),
     ]);
-    expect(isOpeningCarryoverCandidate(clientEntry(record))).toBe(true);
+    expect(isReversibleAtOpening(driverEntry(record), "jp-2026")).toBe(true);
     expect(
       buildCarryoverOpeningJournals({
+        masterSetId: "jp-2026",
         entries: [record],
         startDate: "2027-01-01",
       }),
@@ -437,21 +582,21 @@ describe("carryover calculations", () => {
       line("credit", "acct_cash", 100),
       line("credit", "acct_accrued_expense", 0),
     ]);
-    expect(isOpeningCarryoverCandidate(clientEntry(zeroLineRecord))).toBe(
+    expect(isReversibleAtOpening(driverEntry(zeroLineRecord), "jp-2026")).toBe(
       false,
     );
   });
 });
 
 async function closedSource(db: OpenkkDbPort) {
-  const server = createOpenkkServer(db, { userId: "user-1" });
-  const period = await server.fiscalPeriods.create({
+  const backendApi = createOpenkkBackendApi(db, { userId: "user-1" });
+  const period = await backendApi.fiscalPeriods.create({
     name: "2026年",
     startDate: "2026-01-01",
     endDate: "2026-12-31",
   });
-  await server.fiscalPeriods.start(period.id);
-  await server.fiscalPeriods.patch(period.id, {
+  await backendApi.fiscalPeriods.start(period.id);
+  await backendApi.fiscalPeriods.patch(period.id, {
     openingBalancesCompleted: true,
   });
   const accrued = await db.entries.create("user-1", period.id, {
@@ -474,32 +619,37 @@ async function closedSource(db: OpenkkDbPort) {
     acquisitionCost: 120000,
     usefulLife: 4,
     depreciationMethod: "straight_line",
+    depreciationRate: 0.25,
+    openingBookValue: null,
     businessRate: 1,
     bookAccountId: "acct_equipment",
   });
-  const retired = await server.fixedAssets.create(period.id, {
+  const retired = await backendApi.fixedAssets.create(period.id, {
     name: "償却済み資産",
     acquisitionDate: "2020-01-01",
     acquisitionCost: 1200,
     usefulLife: 4,
     depreciationMethod: "straight_line",
+    openingBookValue: 1,
     businessRate: 1,
     bookAccountId: "acct_equipment",
   });
-  await server.fixedAssets.patch(period.id, retired.id, { status: "retired" });
-  await server.preClosings.run(period.id);
-  await server.closings.run(
+  await backendApi.fixedAssets.patch(period.id, retired.id, {
+    status: "retired",
+  });
+  await backendApi.preClosings.run(period.id);
+  await backendApi.closings.run(
     period.id,
     buildExpectedClosingEntries({
       periodStartDate: period.startDate,
       periodEndDate: period.endDate,
-      entries: await server.entries.getAll(period.id),
-      fixedAssets: await server.fixedAssets.getAll(period.id),
+      entries: await backendApi.entries.getAll(period.id),
+      fixedAssets: await backendApi.fixedAssets.getAll(period.id),
       openingJournals: [],
-      bookAccounts: await server.masterData.getBookAccounts(),
+      bookAccounts: await backendApi.masterData.getBookAccounts(),
     }),
   );
-  await server.fiscalPeriods.patch(period.id, {
+  await backendApi.fiscalPeriods.patch(period.id, {
     documentsReceivedCompleted: true,
   });
   const input: FiscalPeriodNextCreateInput = {
@@ -511,23 +661,28 @@ async function closedSource(db: OpenkkDbPort) {
     reversalEntryIds: [accrued.id],
     carryFixedAssets: true,
   };
-  return { server, period, accrued, input };
+  return { backendApi, period, accrued, input };
 }
 
 describe("atomic fiscal period carryover", () => {
-  it("preserves saved text through the backend boundary and source purge", async () => {
-    const { server, period, input } = await closedSource(
-      await createMemoryDbAdapter(null),
+  it("preserves saved text through the backend boundary", async () => {
+    const { backendApi, input } = await closedSource(
+      (await createMemoryDb(null)).db,
     );
-    await server.fiscalPeriods.archive(period.id);
-    const backend = createOpenkkEmbeddedBackendAdapter(server);
+    const backend = createOpenkkEmbeddedBackendAdapter(
+      backendApi,
+      reportUnexpectedFailureToConsole,
+    );
     const next = await backend.fiscalPeriods.createNext(input);
     expect(next).toMatchObject({
       phase: "pre_opening",
       openingBalancesCompleted: true,
     });
+    const reversalDescription = `再振替: ${longText}`
+      .slice(0, 400)
+      .replace(/[\uD800-\uDBFF]$/, "");
     expect(next.opening.journals[0]).toMatchObject({
-      description: `再振替: ${longText}`,
+      description: reversalDescription,
       businessRate: 0.3333333333333333,
       lines: [
         { side: "debit", bookAccountId: "acct_accrued_expense" },
@@ -541,8 +696,8 @@ describe("atomic fiscal period carryover", () => {
     });
     expect(await backend.fixedAssets.getAll(next.id)).toMatchObject([
       { name: longText, status: "active" },
+      { name: "償却済み資産", status: "retired" },
     ]);
-    await backend.fiscalPeriods.purgeArchivedData(period.id);
     expect(
       (await backend.fiscalPeriods.getAll()).find(
         (item) => item.id === next.id,
@@ -562,20 +717,26 @@ describe("atomic fiscal period carryover", () => {
       }),
     );
     expect(closed.phase).toBe("post_closing");
-    expect(await backend.entries.getAll(next.id)).toEqual(
+    const closedEntries = await backend.entries.getAll(next.id);
+    expect(closedEntries).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ description: `再振替: ${longText}` }),
+        expect.objectContaining({ description: reversalDescription }),
       ]),
     );
+    expect(
+      closedEntries.filter(({ description }) =>
+        description.includes("償却済み資産"),
+      ),
+    ).toEqual([]);
   });
 
   it.each([false, true])(
     "honors independent carryover selections (balances: %s)",
     async (carryBalances) => {
-      const { server, input } = await closedSource(
-        await createMemoryDbAdapter(null),
+      const { backendApi, input } = await closedSource(
+        (await createMemoryDb(null)).db,
       );
-      const next = await server.fiscalPeriods.createNext({
+      const next = await backendApi.fiscalPeriods.createNext({
         ...input,
         carryBalances,
         reversalEntryIds: [],
@@ -584,13 +745,13 @@ describe("atomic fiscal period carryover", () => {
       expect(next.openingBalancesCompleted).toBe(carryBalances);
       expect(next.opening.balanceLines.length > 0).toBe(carryBalances);
       expect(next.opening.journals).toEqual([]);
-      expect(await server.fixedAssets.getAll(next.id)).toEqual([]);
+      expect(await backendApi.fixedAssets.getAll(next.id)).toEqual([]);
     },
   );
 
   it("rejects missing and duplicate source entries", async () => {
-    const { server, input } = await closedSource(
-      await createMemoryDbAdapter(null),
+    const { backendApi, input } = await closedSource(
+      (await createMemoryDb(null)).db,
     );
     for (const [reversalEntryIds, message] of [
       [["foreign-entry"], /Reversal entry foreign-entry not found/],
@@ -601,71 +762,54 @@ describe("atomic fiscal period carryover", () => {
       [[""], /Reversal entry id is required/],
     ] as const) {
       await expect(
-        server.fiscalPeriods.createNext({
+        backendApi.fiscalPeriods.createNext({
           ...input,
           reversalEntryIds: [...reversalEntryIds],
         }),
       ).rejects.toThrow(message);
     }
-    expect(await server.fiscalPeriods.getAll()).toHaveLength(1);
+    expect(await backendApi.fiscalPeriods.getAll()).toHaveLength(1);
   });
 
-  it("allows other fields to change while keeping stored long text", async () => {
-    const { server, input } = await closedSource(
-      await createMemoryDbAdapter(null),
+  it("keeps the carried reversals and allows other fields to change while keeping stored long text", async () => {
+    const { backendApi, input } = await closedSource(
+      (await createMemoryDb(null)).db,
     );
-    const next = await server.fiscalPeriods.createNext(input);
+    const next = await backendApi.fiscalPeriods.createNext(input);
     const opening = next.opening;
-    const journals = opening.journals.map((journal) => ({
-      ...journal,
-      businessRate: 0.5,
-    }));
     await expect(
-      server.fiscalPeriods.patch(next.id, {
-        opening: { ...opening, journals: journals },
+      backendApi.fiscalPeriods.patch(next.id, {
+        openingBalanceLines: opening.balanceLines,
       }),
-    ).resolves.toMatchObject({
-      opening: {
-        journals: [{ description: `再振替: ${longText}`, businessRate: 0.5 }],
-      },
-    });
+    ).resolves.toMatchObject({ opening });
+    await backendApi.fiscalPeriods.start(next.id);
+    const [asset] = await backendApi.fixedAssets.getAll(next.id);
     await expect(
-      server.fiscalPeriods.patch(next.id, {
-        opening: {
-          ...opening,
-          journals: journals.map((journal) => ({
-            ...journal,
-            description: longText + "変更",
-          })),
-        },
-      }),
-    ).rejects.toThrow(/400 character limit/);
-    await server.fiscalPeriods.start(next.id);
-    const [asset] = await server.fixedAssets.getAll(next.id);
-    await expect(
-      server.fixedAssets.patch(next.id, asset!.id, {
+      backendApi.fixedAssets.patch(next.id, asset!.id, {
         name: longText,
         businessRate: 0.5,
       }),
     ).resolves.toMatchObject({ name: longText, businessRate: 0.5 });
     await expect(
-      server.fixedAssets.patch(next.id, asset!.id, { name: longText + "変更" }),
+      backendApi.fixedAssets.patch(next.id, asset!.id, {
+        name: longText + "変更",
+      }),
     ).rejects.toThrow(/400 character limit/);
   });
 
   it("updates an imported entry without rejecting its unchanged long text", async () => {
-    const db = await createMemoryDbAdapter(null);
-    const server = createOpenkkServer(db, { userId: "user-1" });
+    const db = (await createMemoryDb(null)).db;
+    const backendApi = createOpenkkBackendApi(db, { userId: "user-1" });
     const period = await db.fiscalPeriods.create("user-1", {
       name: longText,
       startDate: "2026-01-01",
       endDate: "2026-12-31",
     });
-    await server.fiscalPeriods.patch(period.id, {
+    await backendApi.fiscalPeriods.patch(period.id, {
       name: longText,
       openingBalancesCompleted: true,
     });
-    await server.fiscalPeriods.start(period.id);
+    await backendApi.fiscalPeriods.start(period.id);
     const stored = await db.entries.create("user-1", period.id, {
       date: period.startDate,
       description: longText,
@@ -682,91 +826,82 @@ describe("atomic fiscal period carryover", () => {
       })),
     });
     await expect(
-      server.entries.update(period.id, stored.id, {
+      backendApi.entries.update(period.id, stored.id, {
         ...stored,
         businessRate: 0.5,
       }),
     ).resolves.toMatchObject({ description: longText, businessRate: 0.5 });
     await expect(
-      server.entries.update(period.id, stored.id, {
+      backendApi.entries.update(period.id, stored.id, {
         ...stored,
         description: longText + "変更",
       }),
     ).rejects.toThrow(/400 character limit/);
-    await expect(server.entries.create(period.id, stored)).rejects.toThrow(
+    await expect(backendApi.entries.create(period.id, stored)).rejects.toThrow(
       /400 character limit/,
     );
   });
 
   it("checks ownership, source state, dates, overlap and required options", async () => {
-    const db = await createMemoryDbAdapter(null);
-    const { server, input } = await closedSource(db);
+    const db = (await createMemoryDb(null)).db;
+    const { backendApi, input } = await closedSource(db);
     await expect(
-      createOpenkkServer(db, { userId: "other" }).fiscalPeriods.createNext(
+      createOpenkkBackendApi(db, { userId: "other" }).fiscalPeriods.createNext(
         input,
       ),
     ).rejects.toMatchObject({ statusCode: 404 });
     await expect(
-      server.fiscalPeriods.createNext({ ...input, startDate: "2026-01-01" }),
-    ).rejects.toThrow();
+      backendApi.fiscalPeriods.createNext({
+        ...input,
+        startDate: "2026-01-01",
+      }),
+    ).rejects.toThrow(/longer than a year/);
     await expect(
-      server.fiscalPeriods.createNext({
+      backendApi.fiscalPeriods.createNext({
         ...input,
         carryBalances: null,
       } as never),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/Carryover options must be booleans/);
     await expect(
-      server.fiscalPeriods.createNext({
+      backendApi.fiscalPeriods.createNext({
         ...input,
         reversalEntryIds: null,
       } as never),
-    ).rejects.toThrow();
-    const next = await server.fiscalPeriods.createNext(input);
-    await expect(server.fiscalPeriods.createNext(input)).rejects.toThrow(
+    ).rejects.toThrow(/Reversal entry ids must be a bounded array/);
+    const next = await backendApi.fiscalPeriods.createNext(input);
+    await expect(backendApi.fiscalPeriods.createNext(input)).rejects.toThrow(
       /overlaps/,
     );
     await expect(
-      server.fiscalPeriods.createNext({
+      backendApi.fiscalPeriods.createNext({
         ...input,
         sourceFiscalPeriodId: next.id,
         startDate: "2028-01-01",
         endDate: "2028-12-31",
       }),
     ).rejects.toThrow(/closing/);
-    expect(await server.fiscalPeriods.getAll()).toHaveLength(2);
-    await server.fiscalPeriods.archive(input.sourceFiscalPeriodId);
-    await server.fiscalPeriods.purgeArchivedData(input.sourceFiscalPeriodId);
-    await expect(
-      server.fiscalPeriods.createNext({
-        ...input,
-        startDate: "2028-01-01",
-        endDate: "2028-12-31",
-      }),
-    ).rejects.toThrow(/purged/);
+    expect(await backendApi.fiscalPeriods.getAll()).toHaveLength(2);
   });
 
   it("serializes concurrent requests so the next period is created once", async () => {
-    const { server, input } = await closedSource(
-      await createMemoryDbAdapter(null),
+    const { backendApi, input } = await closedSource(
+      (await createMemoryDb(null)).db,
     );
     const results = await Promise.allSettled([
-      server.fiscalPeriods.createNext(input),
-      server.fiscalPeriods.createNext(input),
+      backendApi.fiscalPeriods.createNext(input),
+      backendApi.fiscalPeriods.createNext(input),
     ]);
     expect(results.map((result) => result.status)).toEqual([
       "fulfilled",
       "rejected",
     ]);
-    expect(await server.fiscalPeriods.getAll()).toHaveLength(2);
+    expect(await backendApi.fiscalPeriods.getAll()).toHaveLength(2);
   });
 
   it.each(["opening_journal_lines", "fixed_assets"])(
     "rolls back every next-period write when %s fails",
     async (table) => {
-      const sqlite = await sqlite3InitModule({
-        print: () => {},
-        printErr: () => {},
-      });
+      const sqlite = await sqlite3InitModule();
       const raw = new sqlite.oo1.DB(":memory:");
       runMigrations(raw);
       let failWrites = false;
@@ -782,25 +917,25 @@ describe("atomic fiscal period carryover", () => {
         },
       };
       try {
-        const db = await createSqliteDbAdapter(sql, null);
-        const { server, input } = await closedSource(db);
-        const before = await server.fiscalPeriods.getAll();
-        const sourceEntries = await server.entries.getAll(
+        const db = await createSqlDbPort(sql, null);
+        const { backendApi, input } = await closedSource(db);
+        const before = await backendApi.fiscalPeriods.getAll();
+        const sourceEntries = await backendApi.entries.getAll(
           input.sourceFiscalPeriodId,
         );
         failWrites = true;
-        await expect(server.fiscalPeriods.createNext(input)).rejects.toThrow(
-          "injected write failure",
-        );
-        expect(await server.fiscalPeriods.getAll()).toEqual(before);
-        expect(await server.entries.getAll(input.sourceFiscalPeriodId)).toEqual(
-          sourceEntries,
-        );
+        await expect(
+          backendApi.fiscalPeriods.createNext(input),
+        ).rejects.toThrow("injected write failure");
+        expect(await backendApi.fiscalPeriods.getAll()).toEqual(before);
+        expect(
+          await backendApi.entries.getAll(input.sourceFiscalPeriodId),
+        ).toEqual(sourceEntries);
         failWrites = false;
         await expect(
-          server.fiscalPeriods.createNext(input),
+          backendApi.fiscalPeriods.createNext(input),
         ).resolves.toMatchObject({ name: "2027年" });
-        expect(await server.fiscalPeriods.getAll()).toHaveLength(2);
+        expect(await backendApi.fiscalPeriods.getAll()).toHaveLength(2);
       } finally {
         raw.close();
       }

@@ -5,7 +5,6 @@ import {
   advanceToJournalizing,
   clickButton,
   createFiscalPeriod,
-  disablePrintBeforeFirstNavigation,
   expectStep,
   extractReportAmounts,
   goToMonth,
@@ -16,16 +15,15 @@ import {
 
 const SHOTS = "test-results/scenario-fixed-asset-sale";
 
-const DEPRECIATION_AND_SALE_GAIN = "119,999";
-const SALE_PRICE = "1,200,000";
-const BOOK_VALUE_AT_DISPOSAL = "1,080,001";
+const DEPRECIATION = "120,000";
+const SALE_GAIN = "170,000";
+const SALE_PRICE = "1,250,000";
+const BOOK_VALUE_AT_DISPOSAL = "1,080,000";
 
-test.describe("固定資産の売却 → 締めフローの帳票一貫性", () => {
-  test("売却の減価償却・売却益が仮帳票と確定帳票で一致して計上される", async ({
+test.describe("the closing reports of a sold fixed asset", () => {
+  test("records the depreciation of an asset sold through the guide, and the difference to its book value on 事業主借, the same in the provisional and the final reports", async ({
     page,
   }) => {
-    await disablePrintBeforeFirstNavigation(page);
-
     await createFiscalPeriod(page, "固定資産売却検証 2026年分");
     await advanceToJournalizing(page);
 
@@ -35,10 +33,14 @@ test.describe("固定資産の売却 → 締めフローの帳票一貫性", () 
       acquisitionDate: "2026-01-01",
       acquisitionCost: "1200000",
       usefulLife: "5",
+      openingBookValue: null,
     });
     await sellFixedAsset(page, "売却検証サーバー", {
       disposalDate: "2026-06-30",
-      disposalPrice: "1200000",
+      disposalPrice: "1250000",
+      proceedsTo: "事業用の口座 (普通預金)",
+      depreciation: DEPRECIATION,
+      bookValue: BOOK_VALUE_AT_DISPOSAL,
     });
 
     await page.getByRole("link", { name: "仕訳" }).click();
@@ -46,14 +48,15 @@ test.describe("固定資産の売却 → 締めフローの帳票一貫性", () 
     await expect(
       page.getByText("売却検証サーバーの売却").first(),
     ).toBeVisible();
-    await expect(page.getByText("固定資産売却益").first()).toBeVisible();
+    await expect(page.getByText("事業主借").first()).toBeVisible();
+    await expect(page.getByText("固定資産売却益")).toHaveCount(0);
     await saveScreenshot(page, SHOTS, "01-entry-list-sale");
 
     await page.getByRole("link", { name: "手順" }).click();
     await expectStep(page, "日々の仕訳");
     await clickButton(page, "仮締めを実行");
     await clickButton(page, "実行する");
-    await clickButton(page, "実行する");
+    await clickButton(page, "終わる前に仮締めする");
     await clickButton(page, "次の手順へ");
     await expectStep(page, "本締め");
     await saveScreenshot(page, SHOTS, "02-pre-closing-documents");
@@ -61,13 +64,16 @@ test.describe("固定資産の売却 → 締めフローの帳票一貫性", () 
     const draftJournal = await readPrintedReport(page, "仮_仕訳帳.pdf");
     expect(draftJournal).toContain("売却検証サーバーの売却");
     expect(draftJournal).toContain("売却検証サーバーの減価償却");
-    expect(draftJournal).toContain("固定資産売却益");
-    expect(draftJournal).toContain(DEPRECIATION_AND_SALE_GAIN);
+    expect(draftJournal).toContain("事業主借");
+    expect(draftJournal).not.toContain("固定資産売却益");
+    expect(draftJournal).toContain(DEPRECIATION);
+    expect(draftJournal).toContain(SALE_GAIN);
     expect(draftJournal).toContain(SALE_PRICE);
     expect(draftJournal).toContain(BOOK_VALUE_AT_DISPOSAL);
 
     await clickButton(page, "本締めを実行");
     await clickButton(page, "実行する");
+    await clickButton(page, "終わる前に本締めする");
     await expect(page.getByText("財務諸表の概要")).toBeVisible({
       timeout: 30_000,
     });
@@ -79,7 +85,8 @@ test.describe("固定資産の売却 → 締めフローの帳票一貫性", () 
 
     const finalJournal = await readPrintedReport(page, "仕訳帳.pdf");
     expect(finalJournal).toContain("売却検証サーバーの売却");
-    expect(finalJournal).toContain("固定資産売却益");
+    expect(finalJournal).toContain("事業主借");
+    expect(finalJournal).not.toContain("固定資産売却益");
     expect(extractReportAmounts(finalJournal)).toEqual(
       extractReportAmounts(draftJournal),
     );
@@ -89,14 +96,32 @@ test.describe("固定資産の売却 → 締めフローの帳票一貫性", () 
 async function sellFixedAsset(
   page: Page,
   name: string,
-  input: { disposalDate: string; disposalPrice: string },
+  input: {
+    disposalDate: string;
+    disposalPrice: string;
+    proceedsTo: string;
+    depreciation: string;
+    bookValue: string;
+  },
 ) {
-  await page.getByText(name).click();
-  const drawer = page.getByRole("dialog", { name: "固定資産の編集" });
+  await page.getByRole("button", { name: `${name}の売却・廃棄` }).click();
+  const drawer = page.getByRole("dialog", { name: `${name}の売却・廃棄` });
   await expect(drawer).toBeVisible();
-  await drawer.getByLabel("状態").selectOption("売却済");
-  await drawer.getByLabel("処分日").fill(input.disposalDate);
-  await drawer.getByLabel("売却額").fill(input.disposalPrice);
-  await clickButton(page, "保存");
+  await drawer.getByRole("button", { name: "売った" }).click();
+  await drawer.getByLabel("売った日").fill(input.disposalDate);
+  await drawer.getByLabel("売った金額 (円)").fill(input.disposalPrice);
+  await drawer.getByRole("button", { name: "次へ" }).click();
+  await drawer.getByRole("button", { name: input.proceedsTo }).click();
+  await expect(
+    drawer.getByRole("heading", { name: "本締めで入る仕訳" }),
+  ).toBeVisible();
+  await expect(drawer.getByRole("table")).toHaveCount(2);
+  await expect(
+    drawer.getByRole("table", { name: `${name}の減価償却` }),
+  ).toContainText(input.depreciation);
+  await expect(
+    drawer.getByRole("table", { name: `${name}の売却` }),
+  ).toContainText(input.bookValue);
+  await drawer.getByRole("button", { name: "記録する" }).click();
   await expect(drawer).not.toBeVisible({ timeout: 5_000 });
 }
