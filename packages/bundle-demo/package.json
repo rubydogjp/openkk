@@ -1,6 +1,6 @@
 {
   "name": "@rubydogjp/openkk-bundle-demo",
-  "version": "26.3.1",
+  "version": "26.4.0",
   "private": true,
   "type": "module",
   "description": "オープン会計 デモ版 runnable Next.js app: サンプルデータで操作を試せる、再読み込みで初期化する体験用バンドル。",
@@ -11,13 +11,13 @@
     "lint": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@rubydogjp/openkk-backend-api": "^26.3.1",
-    "@rubydogjp/openkk-browser-adapter": "^26.3.1",
-    "@rubydogjp/openkk-client-browser": "^26.3.1",
-    "@rubydogjp/openkk-db-shared": "^26.3.1",
-    "@rubydogjp/openkk-driver": "^26.3.1",
-    "@rubydogjp/openkk-embedded-backend-adapter": "^26.3.1",
-    "@rubydogjp/openkk-frontend-ui": "^26.3.1",
+    "@rubydogjp/openkk-backend-api": "^26.4.0",
+    "@rubydogjp/openkk-browser-adapter": "^26.4.0",
+    "@rubydogjp/openkk-client-browser": "^26.4.0",
+    "@rubydogjp/openkk-db-shared": "^26.4.0",
+    "@rubydogjp/openkk-driver": "^26.4.0",
+    "@rubydogjp/openkk-embedded-backend-adapter": "^26.4.0",
+    "@rubydogjp/openkk-frontend-ui": "^26.4.0",
     "next": "^16.4.5",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
