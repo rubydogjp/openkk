@@ -8,7 +8,7 @@ npm に出すのは `@rubydogjp/openkk` の 1 つだけ。中のモジュール 
 - `test/npm-package.test.ts` が、組み立てた物を、パッケージを使う人の目で確かめる (全部のエントリポイントを Node から読み込める・型を TypeScript で解決できる・中のモジュールのパッケージ名 (`@rubydogjp/openkk-<モジュール>`) が残っていない・コマンドが動く・新しいモジュールにエントリポイントがある)。
 - 説明は `resources/npm/README.md`。
 
-26.3.1 まで出していた 18 の名前 (`@rubydogjp/openkk-client`・`@rubydogjp/openkk-server` など) には、初めて `@rubydogjp/openkk` を出したあとに、移り先のエントリポイントを案内する非推奨の知らせを付ける (`node scripts/deprecate-old-packages.mjs` で付けるコマンドを見て、`--yes` を付けて流す。npm login と 2FA が要る)。
+26.3.1 まで出していた 18 の名前 (`@rubydogjp/openkk-client`・`@rubydogjp/openkk-server` など) には、26.4.0 (`@rubydogjp/openkk` を初めて出した版) のあとに、移り先のエントリポイントを案内する非推奨の知らせを付けた (`scripts/deprecate-old-packages.mjs`。付け直すときは、付けるコマンドを見てから `--yes` を付けて流す。npm login と 2FA が要る)。
 
 publish の認証は Trusted Publishing (OIDC) で行い、npm のトークンは使わない。
 
@@ -26,35 +26,20 @@ publish の認証は Trusted Publishing (OIDC) で行い、npm のトークン�
 4. develop は main から作り直す。develop に main をマージしない。
 
 npm に同じバージョンがあれば publish を飛ばすので、workflow を再実行できる。
+publish の直後は、npm に反映されるまでの数分、`npm view` が 404 を返す。
 publish せずに配布物だけ確かめたいときは、`Release` workflow を手動で実行する（既定で dry run）。
 
 ## Trusted Publishing の設定
 
-`@rubydogjp/openkk` に、publish を許す repository と workflow を npm に登録する。
+`@rubydogjp/openkk` には、publish を許す repository と workflow を npm に登録してある (26.4.0 を手元から publish したあとに設定した。Trusted Publishing は npm にすでにあるパッケージにしか設定できない)。設定し直すときは次を流す。
 
 ```
 npm login
 npm run setup-trusted-publishing
-```
-
-`npm trust` にはアカウントの 2FA が要る。設定済みのパッケージは飛ばすので、何度実行してもよい。
-
-Trusted Publishing は npm にすでにあるパッケージにしか設定できない。
-`@rubydogjp/openkk` は初回だけ手元から publish してから設定する。上の手順 2 (main で `npm run version:set X.Y.Z` をしてコミット) のあと、タグを打つ前に、その main で次を流す。今の版 (26.3.1) のまま出すと、前の 18 パッケージのリリースと同じ番号で別の中身が残るので、必ず版を上げてから出す。そのあとタグを打つと、workflow は同じ版を飛ばす。
-
-npm は同じ版を二度と受けず、手で出す版はタグの workflow の確かめを通らないので、流す前に、`release: X.Y.Z` の push の CI が通っていることと、`git status` に何もないこと (追跡していないファイルも build に入る) を確かめる。依存は `npm ci` で入れ直す。
-
-```
-npm ci --ignore-scripts
-npm run build:packages
-node scripts/assemble-npm-package.mjs
-npm publish ./dist-npm --access public
-npm run setup-trusted-publishing
 npm trust list @rubydogjp/openkk
-node scripts/deprecate-old-packages.mjs --yes
 ```
 
-`npm trust list` で、publish を許す repository と workflow が登録されたことを見てから、前の名前に知らせを付ける。初めて OIDC で出すのは次の版 (タグの workflow) になる。
+`npm trust` にはアカウントの 2FA が要る。設定済みなら飛ばすので、何度実行してもよい。
 
 ## 配布物
 
