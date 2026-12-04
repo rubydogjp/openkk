@@ -2,9 +2,10 @@
 
 # テーマの差し替え
 
-`@rubydogjp/openkk-client-ui` のデザイントークンは CSS custom property
-(`--openkk-*`) 経由で解決される。OpenKK のコンポーネントより上の任意の要素で
+`@rubydogjp/openkk/frontend-ui` (開発の中では `@rubydogjp/openkk-frontend-ui`) のデザイントークンは
+CSS custom property (`--openkk-*`) 経由で解決される。OpenKK のコンポーネントより上の任意の要素で
 `--openkk-*` を定義すれば見た目を差し替えられる。定義しなかったトークンは既定値のまま。
+画面のモジュールを使うときは、スタイルシート `@rubydogjp/openkk/frontend-ui/styles.css` も読み込む。
 
 ```css
 :root {
@@ -16,10 +17,10 @@
 
 範囲を限定したい場合は、任意の祖先要素に付ければその配下だけに効く。
 
-```tsx
-<div style={{ "--openkk-color-action": "#7C3AED" } as CSSProperties}>
-  <EntriesTable rows={rows} />
-</div>
+```css
+.my-embedded-openkk {
+  --openkk-color-action: #7c3aed;
+}
 ```
 
 ## 部分的な上書き
@@ -48,7 +49,7 @@
 
 ## 変数一覧
 
-全 131 個。
+全 134 個。
 
 ### 色 (palette)
 
@@ -64,6 +65,7 @@
 | `--openkk-color-border-strong`        | `palette.borderStrong`       | `#CBD5E1` |
 | `--openkk-color-border-emphasis`      | `palette.borderEmphasis`     | `#94A3B8` |
 | `--openkk-color-border-heavy`         | `palette.borderHeavy`        | `#94A3B8` |
+| `--openkk-color-border-input`         | `palette.borderInput`        | `#8492A6` |
 | `--openkk-color-form-group-bg`        | `palette.formGroupBg`        | `#F6F9FC` |
 | `--openkk-color-hover-subtle`         | `palette.hoverSubtle`        | `#F6F9FC` |
 | `--openkk-color-hover-strong`         | `palette.hoverStrong`        | `#E2E8F0` |
@@ -80,6 +82,7 @@
 | `--openkk-color-success-bg`           | `palette.successBg`          | `#ECFDF3` |
 | `--openkk-color-success-border`       | `palette.successBorder`      | `#86EFAC` |
 | `--openkk-color-warning`              | `palette.warning`            | `#D97706` |
+| `--openkk-color-warning-text`         | `palette.warningText`        | `#B45309` |
 | `--openkk-color-warning-bg`           | `palette.warningBg`          | `#FFFBEB` |
 | `--openkk-color-warning-border`       | `palette.warningBorder`      | `#FDE68A` |
 | `--openkk-color-danger`               | `palette.danger`             | `#DC2626` |
@@ -195,6 +198,7 @@
 | `--openkk-size-content-control-bar-max-width`      | `sizes.content.controlBarMaxWidth`     | `960px`  |
 | `--openkk-size-content-data-max-width`             | `sizes.content.dataMaxWidth`           | `1360px` |
 | `--openkk-size-content-debug-max-width`            | `sizes.content.debugMaxWidth`          | `1160px` |
+| `--openkk-size-content-list-end-room`              | `sizes.content.listEndRoom`            | `184px`  |
 | `--openkk-size-drawer-width`                       | `sizes.drawer.width`                   | `560px`  |
 | `--openkk-size-drawer-header-height`               | `sizes.drawer.headerHeight`            | `52px`   |
 

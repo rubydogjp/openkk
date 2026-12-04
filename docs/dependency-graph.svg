@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="route" viewBox="0 0 796 882" width="796" height="882" role="img" aria-label="製品ごとに 1 列で、上の製品から下の帳簿の置き場まで、呼ばれる順に通るモジュールを縦の線で描いた図。淡い色で描いた物は、クラウド版が自前で持つ物 (openkk の外)。白抜きの丸は、外部につながない (メモリ)。"><title>製品ごとに 1 列で、上の製品から下の帳簿の置き場まで、呼ばれる順に通るモジュールを縦の線で描いた図。淡い色で描いた物は、クラウド版が自前で持つ物 (openkk の外)。白抜きの丸は、外部につながない (メモリ)。</title><style>
+:root {
+  --paper: #ffffff;
+  --ink: #263238;
+  --muted: #607d8b;
+  --rule: #cfd8dc;
+  --runtime: #ffb300;
+  --runtime-ink: #3e2723;
+  --inbound: #1e88e5;
+  --core: #e53935;
+  --adapter: #43a047;
+  --bundle: #455a64;
+  --chip-ink: #ffffff;
+  --route-0: #1f2a30;
+  --route-1: #3d5360;
+  --route-2: #5b7584;
+  --route-3: #7e95a2;
+  --route-4: #9fb2bc;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #121619;
+    --ink: #e3e9ec;
+    --muted: #9fb2bc;
+    --rule: #37474f;
+    --inbound: #1976d2;
+    --core: #d32f2f;
+    --adapter: #388e3c;
+    --bundle: #546e7a;
+    --route-0: #eceff1;
+    --route-1: #c5d0d6;
+    --route-2: #9fb0b9;
+    --route-3: #7d929e;
+    --route-4: #5f7682;
+    color-scheme: dark;
+  }
+}
+
+.route { font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+.route-line { fill: none; stroke-width: 4; stroke-linecap: round; }
+.route-0 { stroke: var(--route-0); }
+.route-1 { stroke: var(--route-1); }
+.route-2 { stroke: var(--route-2); }
+.route-3 { stroke: var(--route-3); }
+.route-4 { stroke: var(--route-4); }
+.route-chip.runtime { fill: var(--runtime); }
+.route-chip.inbound { fill: var(--inbound); }
+.route-chip.core { fill: var(--core); }
+.route-chip.adapter { fill: var(--adapter); }
+.route-chip.bundle { fill: var(--bundle); }
+.route-chip.own { fill: color-mix(in srgb, var(--tone) 18%, var(--paper)); stroke: var(--tone); stroke-width: 1.5; }
+.route-text { fill: var(--chip-ink); font-size: 11px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.route-text.runtime { fill: var(--runtime-ink); }
+.route-text.own { fill: var(--ink); }
+.route-text.product { font-size: 12px; }
+.route-code { fill: var(--chip-ink); opacity: 0.85; font-size: 9px; text-anchor: middle; dominant-baseline: central; font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
+.route-code.own { fill: var(--muted); opacity: 1; font-family: inherit; }
+.route-kind { fill: var(--ink); font-size: 12px; font-weight: 700; dominant-baseline: central; }
+.route-pattern { fill: var(--muted); font-size: 10px; dominant-baseline: central; font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
+.route-side { fill: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; dominant-baseline: central; }
+.route-rule { stroke: var(--rule); stroke-width: 1; }
+.route-terminal.external { fill: var(--adapter); }
+.route-terminal.own { fill: color-mix(in srgb, var(--tone) 18%, var(--paper)); stroke: var(--tone); stroke-width: 2; }
+.route-terminal.none { fill: var(--paper); stroke: var(--muted); stroke-width: 2; }
+.route-end { fill: var(--ink); font-size: 12px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.route-end.none { fill: var(--muted); }
+.route-legend { fill: var(--muted); font-size: 11px; dominant-baseline: central; }
+
+.route-paper { fill: var(--paper); }
+</style><rect width="796" height="882" rx="12" class="route-paper"/><line x1="8" y1="98" x2="784" y2="98" class="route-rule"/><text x="8" y="113" class="route-side">フロントエンド側</text><line x1="8" y1="446" x2="784" y2="446" class="route-rule"/><text x="8" y="461" class="route-side">バックエンド側</text><text x="8" y="23" class="route-kind">製品</text><text x="8" y="39" class="route-pattern">bundle-&lt;名前&gt;</text><text x="8" y="143" class="route-kind">動作環境</text><text x="8" y="159" class="route-pattern">client-&lt;環境&gt;</text><text x="8" y="219" class="route-kind">受付</text><text x="8" y="235" class="route-pattern">frontend-&lt;種類&gt;</text><text x="8" y="295" class="route-kind">処理</text><text x="8" y="311" class="route-pattern">driver</text><text x="8" y="371" class="route-kind">外部接続</text><text x="8" y="387" class="route-pattern">&lt;外部&gt;-adapter</text><text x="8" y="491" class="route-kind">動作環境</text><text x="8" y="507" class="route-pattern">server-&lt;環境&gt;</text><text x="8" y="567" class="route-kind">受付</text><text x="8" y="583" class="route-pattern">backend-&lt;種類&gt;</text><text x="8" y="643" class="route-kind">処理</text><text x="8" y="659" class="route-pattern">engine</text><text x="8" y="719" class="route-kind">外部接続</text><text x="8" y="735" class="route-pattern">&lt;外部&gt;-adapter</text><text x="8" y="795" class="route-kind">帳簿の置き場</text><path d="M196,52 V802" class="route-line route-0"/><path d="M328,52 V802" class="route-line route-1"/><path d="M460,52 V802" class="route-line route-2"/><path d="M592,52 V802" class="route-line route-3"/><path d="M724,52 V802" class="route-line route-4"/><rect x="136" y="132" width="516" height="36" rx="8" class="route-chip runtime"/><text x="394" y="150" class="route-text runtime">client-browser</text><rect x="664" y="132" width="120" height="36" rx="8" class="route-chip runtime"/><text x="724" y="150" class="route-text runtime">client-terminal</text><rect x="136" y="208" width="516" height="36" rx="8" class="route-chip inbound"/><text x="394" y="226" class="route-text inbound">frontend-ui</text><rect x="664" y="208" width="120" height="36" rx="8" class="route-chip inbound"/><text x="724" y="226" class="route-text inbound">frontend-cli</text><rect x="136" y="284" width="648" height="36" rx="8" class="route-chip core"/><text x="460" y="302" class="route-text core">driver</text><rect x="136" y="360" width="120" height="36" rx="8" class="route-chip adapter own" style="--tone: var(--adapter)"/><text x="196" y="371.5" class="route-text adapter own">http-backend-</text><text x="196" y="384.5" class="route-text adapter own">adapter</text><rect x="268" y="360" width="516" height="36" rx="8" class="route-chip adapter"/><text x="526" y="378" class="route-text adapter">embedded-backend-adapter</text><rect x="136" y="480" width="120" height="264" rx="8" class="route-chip own" style="--tone: var(--bundle)"/><text x="196" y="612" class="route-text own">Go のサーバー</text><rect x="268" y="556" width="516" height="36" rx="8" class="route-chip inbound"/><text x="526" y="574" class="route-text inbound">backend-api</text><rect x="268" y="632" width="516" height="36" rx="8" class="route-chip core"/><text x="526" y="650" class="route-text core">engine</text><rect x="268" y="708" width="120" height="36" rx="8" class="route-chip adapter"/><text x="328" y="719.5" class="route-text adapter">browser-adapter</text><text x="328" y="732.5" class="route-text adapter">/books</text><rect x="664" y="708" width="120" height="36" rx="8" class="route-chip adapter"/><text x="724" y="726" class="route-text adapter">file-adapter</text><rect x="136" y="8" width="120" height="44" rx="8" class="route-chip bundle own" style="--tone: var(--bundle)"/><text x="196" y="23" class="route-text product own">クラウド版</text><text x="196" y="40" class="route-code own">別のリポジトリ</text><rect x="268" y="8" width="120" height="44" rx="8" class="route-chip bundle"/><text x="328" y="23" class="route-text product">無印版</text><text x="328" y="40" class="route-code">bundle-original</text><rect x="400" y="8" width="120" height="44" rx="8" class="route-chip bundle"/><text x="460" y="23" class="route-text product">Sim版</text><text x="460" y="40" class="route-code">bundle-sim</text><rect x="532" y="8" width="120" height="44" rx="8" class="route-chip bundle"/><text x="592" y="23" class="route-text product">デモ版</text><text x="592" y="40" class="route-code">bundle-demo</text><rect x="664" y="8" width="120" height="44" rx="8" class="route-chip bundle"/><text x="724" y="23" class="route-text product">openkk-cli</text><text x="724" y="40" class="route-code">bundle-cli</text><circle cx="196" cy="802" r="7" class="route-terminal own" style="--tone: var(--adapter)"/><text x="196" y="824" class="route-end own">サーバーの DB</text><circle cx="328" cy="802" r="7" class="route-terminal external"/><text x="328" y="824" class="route-end external">ブラウザ</text><rect x="453" y="795" width="146" height="14" rx="7" class="route-terminal none"/><text x="526" y="824" class="route-end none">メモリ</text><circle cx="724" cy="802" r="7" class="route-terminal external"/><text x="724" y="824" class="route-end external">ファイル</text><rect x="136" y="857" width="28" height="14" rx="4" class="route-chip own" style="--tone: var(--bundle)"/><text x="172" y="864" class="route-legend">クラウド版が自前で持つ物 (openkk の外)</text><circle cx="414" cy="864" r="7" class="route-terminal none"/><text x="429" y="864" class="route-legend">外部につながない (メモリ)</text></svg>

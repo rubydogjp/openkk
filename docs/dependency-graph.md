@@ -1,163 +1,68 @@
 # オープン会計 dependency graph
 
-オープン会計 配下の各 npm パッケージが互いをどう依存しているかをまとめた図です。
-パッケージは全て `@rubydogjp/` scope。`@rubydogjp/openkk` がメイン (= App composition root)、それ以外は `@rubydogjp/openkk-<short>` 形式。
+オープン会計 のモジュール (パッケージ) が互いをどう使うかをまとめた図です。
+npm では 1 つのパッケージ `@rubydogjp/openkk` に入り、モジュールごとのエントリポイント `@rubydogjp/openkk/<モジュールの名前>` で読み込みます (開発の中のパッケージ名は `@rubydogjp/openkk-<モジュールの名前>`)。モジュールの種類と中の層は [`architecture.md`](./architecture.md) にあります。
 
-## Mermaid graph
+## 製品ごとの道すじ
 
-GitHub・VSCode の Markdown preview で Mermaid がそのまま render されます。
-LR (left-to-right) 方向: 左ほど上位 (composition root)、右ほど下位 (pure domain)。
+製品ごとに 1 列で、上の製品から下の帳簿の置き場まで、呼ばれる順に通るモジュールを縦の線で描いた図です。何列にもまたがるモジュールは、その列の製品が共通して使います。同じ図を `dependency-graph.html` (サイトに載せるページ) にも出しています。
 
-```mermaid
-graph LR
-  subgraph app["App"]
-    rubydogjp_openkk["openkk"]
-    rubydogjp_openkk_demo["openkk-demo"]
-    rubydogjp_openkk_sim["openkk-sim"]
-  end
+![製品ごとに、製品から帳簿の置き場まで通るモジュールを線で描いた図](./dependency-graph.svg)
 
-  subgraph app_support["App Support"]
-    rubydogjp_openkk_frontend["frontend"]
-  end
+- `browser-adapter` (エントリポイント `.`) は実行環境の機能 (保存・印刷・インストールなど) をつなぐ。帳簿までの線には入れていない。
+- `browser-adapter/books` は、フロントエンド側が使うアプリの中の帳簿 (バックアップと取り込み) も受け持つ。製品がつなぐ。
+- 共通部品 (`db-shared`) は、外部接続のモジュールと製品が中で使うコードなので、図には出さない。
 
-  subgraph client_adapters["Client Adapters"]
-    rubydogjp_openkk_embedded_backend_adapter["embedded-backend-adapter"]
-    rubydogjp_openkk_platform_browser_adapter["platform-browser-adapter"]
-    rubydogjp_openkk_print_adapter["print-adapter"]
-  end
+## モジュールの種類
 
-  subgraph client["Client"]
-    rubydogjp_openkk_client["client"]
-    rubydogjp_openkk_client_domain["client-domain"]
-    rubydogjp_openkk_client_ports["client-ports"]
-    rubydogjp_openkk_client_ui["client-ui"]
-    rubydogjp_openkk_client_usecases["client-usecases"]
-  end
+| 種類                                | 役割                                                                                                                                                                              |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **製品** (`bundle-*`)               | 動作環境・外部接続・共通部品と設定を選んで束ねた、利用者から見た 1 つの製品                                                                                                       |
+| **動作環境** (`client-*・server-*`) | 受付を、ある環境で動かすための薄いモジュール                                                                                                                                      |
+| **受付** (`frontend-*・backend-*`)  | 処理を、画面 (ui)・コマンド (cli)・呼び出し (api) のどれかの形で受け付けるもの                                                                                                    |
+| **外部接続** (`<外部>-adapter`)     | 外部 (ブラウザ・ファイル・同じプロセスのバックエンド側) とつなぐ。外部ごとに 1 つで、その外部で満たせるポートをすべて持つ。両方の側が使う外部は、エントリポイントを側ごとに分ける |
+| **共通部品** (`<ポート>-shared`)    | 外部接続のモジュールと製品が使う、外部を知らないコード。外部なしで満たせるポートは、共通部品がそのまま満たす。図には出さない                                                      |
+| **処理** (`driver・engine`)         | 決まり・手続き・外に求めるポート。`driver` がフロントエンド側、`engine` がバックエンド側。受付の形も、動かす場所も知らない                                                        |
 
-  subgraph embedded_backend["Embedded Backend"]
-    rubydogjp_openkk_embedded_backend["embedded-backend"]
-  end
-
-  subgraph server_adapters["Server Adapters"]
-    rubydogjp_openkk_file_db_adapter["file-db-adapter"]
-    rubydogjp_openkk_memory_db_adapter["memory-db-adapter"]
-    rubydogjp_openkk_sqlite_adapter["sqlite-adapter"]
-  end
-
-  subgraph server["Server"]
-    rubydogjp_openkk_server["server"]
-    rubydogjp_openkk_server_api["server-api"]
-    rubydogjp_openkk_server_domain["server-domain"]
-    rubydogjp_openkk_server_ports["server-ports"]
-    rubydogjp_openkk_server_usecases["server-usecases"]
-  end
-
-  rubydogjp_openkk --> rubydogjp_openkk_client
-  rubydogjp_openkk --> rubydogjp_openkk_embedded_backend
-  rubydogjp_openkk --> rubydogjp_openkk_embedded_backend_adapter
-  rubydogjp_openkk --> rubydogjp_openkk_file_db_adapter
-  rubydogjp_openkk --> rubydogjp_openkk_frontend
-  rubydogjp_openkk_client --> rubydogjp_openkk_client_domain
-  rubydogjp_openkk_client --> rubydogjp_openkk_client_ports
-  rubydogjp_openkk_client --> rubydogjp_openkk_client_ui
-  rubydogjp_openkk_client --> rubydogjp_openkk_client_usecases
-  rubydogjp_openkk_client_ports --> rubydogjp_openkk_client_domain
-  rubydogjp_openkk_client_ui --> rubydogjp_openkk_client_domain
-  rubydogjp_openkk_client_ui --> rubydogjp_openkk_client_usecases
-  rubydogjp_openkk_client_usecases --> rubydogjp_openkk_client_domain
-  rubydogjp_openkk_client_usecases --> rubydogjp_openkk_client_ports
-  rubydogjp_openkk_demo --> rubydogjp_openkk_client
-  rubydogjp_openkk_demo --> rubydogjp_openkk_embedded_backend
-  rubydogjp_openkk_demo --> rubydogjp_openkk_embedded_backend_adapter
-  rubydogjp_openkk_demo --> rubydogjp_openkk_frontend
-  rubydogjp_openkk_demo --> rubydogjp_openkk_memory_db_adapter
-  rubydogjp_openkk_embedded_backend --> rubydogjp_openkk_server
-  rubydogjp_openkk_embedded_backend_adapter --> rubydogjp_openkk_client_ports
-  rubydogjp_openkk_embedded_backend_adapter --> rubydogjp_openkk_embedded_backend
-  rubydogjp_openkk_file_db_adapter --> rubydogjp_openkk_server_ports
-  rubydogjp_openkk_file_db_adapter --> rubydogjp_openkk_sqlite_adapter
-  rubydogjp_openkk_frontend --> rubydogjp_openkk_client
-  rubydogjp_openkk_frontend --> rubydogjp_openkk_platform_browser_adapter
-  rubydogjp_openkk_frontend --> rubydogjp_openkk_print_adapter
-  rubydogjp_openkk_memory_db_adapter --> rubydogjp_openkk_server_ports
-  rubydogjp_openkk_memory_db_adapter --> rubydogjp_openkk_sqlite_adapter
-  rubydogjp_openkk_platform_browser_adapter --> rubydogjp_openkk_client_ports
-  rubydogjp_openkk_print_adapter --> rubydogjp_openkk_client_ports
-  rubydogjp_openkk_server --> rubydogjp_openkk_server_api
-  rubydogjp_openkk_server --> rubydogjp_openkk_server_domain
-  rubydogjp_openkk_server --> rubydogjp_openkk_server_ports
-  rubydogjp_openkk_server --> rubydogjp_openkk_server_usecases
-  rubydogjp_openkk_server_api --> rubydogjp_openkk_server_domain
-  rubydogjp_openkk_server_api --> rubydogjp_openkk_server_ports
-  rubydogjp_openkk_server_api --> rubydogjp_openkk_server_usecases
-  rubydogjp_openkk_server_usecases --> rubydogjp_openkk_server_domain
-  rubydogjp_openkk_server_usecases --> rubydogjp_openkk_server_ports
-  rubydogjp_openkk_sim --> rubydogjp_openkk_client
-  rubydogjp_openkk_sim --> rubydogjp_openkk_embedded_backend
-  rubydogjp_openkk_sim --> rubydogjp_openkk_embedded_backend_adapter
-  rubydogjp_openkk_sim --> rubydogjp_openkk_frontend
-  rubydogjp_openkk_sim --> rubydogjp_openkk_memory_db_adapter
-  rubydogjp_openkk_sqlite_adapter --> rubydogjp_openkk_server_domain
-  rubydogjp_openkk_sqlite_adapter --> rubydogjp_openkk_server_ports
-```
-
-## グループ説明
-
-| Group                | 役割                                                                                                  |
-| -------------------- | ----------------------------------------------------------------------------------------------------- |
-| **App**              | リファレンスアプリ。consumer が自前アプリに差し替える                                                 |
-| **App Support**      | 3アプリで共有する bundle 非依存の runtime composition                                                 |
-| **Client Adapters**  | `OpenkkBackendPort` / `PrintPort` / `PlatformPort` の実装群。consumer は backend adapter を差し替える |
-| **Client**           | UI アプリが消費する layer 群。consumer がそのまま流用する                                             |
-| **Embedded Backend** | in-process バックエンドの composition root。クラウド利用時は不要                                      |
-| **Server Adapters**  | `OpenkkDbPort` の実装群。クラウド利用時は不要                                                         |
-| **Server**           | server-side host が消費する layer 群。クラウド利用時は不要                                            |
-
-> **Consumer app が差し替える範囲**
+> **自前の製品を作るときに差し替える範囲**
 >
-> - **App** グループ → 丸ごと差し替える (自前アプリ)
-> - **App Support** → 共通 runtime composition を流用するか自前の配線へ差し替える
-> - **Client Adapters** の `embedded-backend-adapter` → 自社 HTTP adapter に差し替える
-> - **Client** グループ → そのまま流用 (OSS の恩恵)
-> - **Embedded Backend / Server Adapters / Server** → 使わない (バックエンドは Cloud Run 等)
+> - **製品** → 丸ごと差し替える (自前の製品)
+> - **動作環境** → そのまま使うか、自前の配線に差し替える
+> - **外部接続** の `embedded-backend-adapter` → 自前の HTTP の実装に差し替える
+> - **受付 (frontend-\*)**・`driver`・`browser-adapter` → そのまま使う
+> - **backend-api・file-adapter** → サーバーを別に持つ製品では使わない。`engine` は、帳簿のファイルの形 (`db-shared/memory` の `bookFormat`) を通して、ブラウザの中で使う
 
-## Port interface 命名規則
+## ポートと実装
 
-`*-ports` パッケージで定義される interface は **Port** サフィックス、実装パッケージは **Adapter** サフィックスで区別する。
+処理のモジュールが外に求めるポートの interface は `…Port`、外部接続のモジュールは `<外部>-adapter` (外部ごとに 1 つ)、共通部品のモジュールは `<ポート>-shared` と名付ける。どのエントリポイントがどのポートを満たすかは `scripts/module-ports.mjs` に書き、`test/port-implementations.ts` が型で確かめる。
 
-| Interface (Port)    | 定義場所       | 実装パッケージ                                         |
-| ------------------- | -------------- | ------------------------------------------------------ |
-| `OpenkkBackendPort` | `client-ports` | `embedded-backend-adapter`、consumer 独自 HTTP adapter |
-| `PrintPort`         | `client-ports` | `print-adapter`                                        |
-| `PlatformPort`      | `client-ports` | `platform-browser-adapter`                             |
-| `OpenkkDbPort`      | `server-ports` | `file-db-adapter`、`memory-db-adapter`                 |
-| `OpenkkServerPort`  | `server-ports` | `server-api` (via `server` meta)                       |
+| ポート       | 内容                                          | Interface              | 定めるモジュール | 満たすエントリポイント                                       |
+| ------------ | --------------------------------------------- | ---------------------- | ---------------- | ------------------------------------------------------------ |
+| platform     | 実行環境の機能 (保存・印刷・インストールなど) | `PlatformPort`         | `driver`         | `browser-adapter`                                            |
+| backend      | バックエンド側の呼び出し                      | `OpenkkBackendPort`    | `driver`         | `embedded-backend-adapter`、サーバーを持つ製品の HTTP の実装 |
+| in-app-books | アプリの中の帳簿 (バックアップと取り込み)     | `OpenkkInAppBooksPort` | `driver`         | `browser-adapter/books`、`db-shared/memory`                  |
+| book-format  | 帳簿のファイルの形                            | `OpenkkBookFormatPort` | `driver`         | `db-shared/memory`                                           |
+| db           | 帳簿の読み書き                                | `OpenkkDbPort`         | `engine`         | `browser-adapter/books`、`db-shared/memory`、`file-adapter`  |
 
 ## Per-package table
 
-| Package                                      | Group            | Depends on                                                                                                                                                                          | Depended by                                                                                                                                                                                                     |
-| -------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@rubydogjp/openkk`                          | app              | `@rubydogjp/openkk-client`, `@rubydogjp/openkk-embedded-backend`, `@rubydogjp/openkk-embedded-backend-adapter`, `@rubydogjp/openkk-file-db-adapter`, `@rubydogjp/openkk-frontend`   | —                                                                                                                                                                                                               |
-| `@rubydogjp/openkk-client`                   | client           | `@rubydogjp/openkk-client-domain`, `@rubydogjp/openkk-client-ports`, `@rubydogjp/openkk-client-ui`, `@rubydogjp/openkk-client-usecases`                                             | `@rubydogjp/openkk`, `@rubydogjp/openkk-demo`, `@rubydogjp/openkk-frontend`, `@rubydogjp/openkk-sim`                                                                                                            |
-| `@rubydogjp/openkk-client-domain`            | client           | —                                                                                                                                                                                   | `@rubydogjp/openkk-client`, `@rubydogjp/openkk-client-ports`, `@rubydogjp/openkk-client-ui`, `@rubydogjp/openkk-client-usecases`                                                                                |
-| `@rubydogjp/openkk-client-ports`             | client           | `@rubydogjp/openkk-client-domain`                                                                                                                                                   | `@rubydogjp/openkk-client`, `@rubydogjp/openkk-client-usecases`, `@rubydogjp/openkk-embedded-backend-adapter`, `@rubydogjp/openkk-platform-browser-adapter`, `@rubydogjp/openkk-print-adapter`                  |
-| `@rubydogjp/openkk-client-ui`                | client           | `@rubydogjp/openkk-client-domain`, `@rubydogjp/openkk-client-usecases`                                                                                                              | `@rubydogjp/openkk-client`                                                                                                                                                                                      |
-| `@rubydogjp/openkk-client-usecases`          | client           | `@rubydogjp/openkk-client-domain`, `@rubydogjp/openkk-client-ports`                                                                                                                 | `@rubydogjp/openkk-client`, `@rubydogjp/openkk-client-ui`                                                                                                                                                       |
-| `@rubydogjp/openkk-demo`                     | app              | `@rubydogjp/openkk-client`, `@rubydogjp/openkk-embedded-backend`, `@rubydogjp/openkk-embedded-backend-adapter`, `@rubydogjp/openkk-frontend`, `@rubydogjp/openkk-memory-db-adapter` | —                                                                                                                                                                                                               |
-| `@rubydogjp/openkk-embedded-backend`         | embedded_backend | `@rubydogjp/openkk-server`                                                                                                                                                          | `@rubydogjp/openkk`, `@rubydogjp/openkk-demo`, `@rubydogjp/openkk-embedded-backend-adapter`, `@rubydogjp/openkk-sim`                                                                                            |
-| `@rubydogjp/openkk-embedded-backend-adapter` | client_adapters  | `@rubydogjp/openkk-client-ports`, `@rubydogjp/openkk-embedded-backend`                                                                                                              | `@rubydogjp/openkk`, `@rubydogjp/openkk-demo`, `@rubydogjp/openkk-sim`                                                                                                                                          |
-| `@rubydogjp/openkk-file-db-adapter`          | server_adapters  | `@rubydogjp/openkk-server-ports`, `@rubydogjp/openkk-sqlite-adapter`                                                                                                                | `@rubydogjp/openkk`                                                                                                                                                                                             |
-| `@rubydogjp/openkk-frontend`                 | app_support      | `@rubydogjp/openkk-client`, `@rubydogjp/openkk-platform-browser-adapter`, `@rubydogjp/openkk-print-adapter`                                                                         | `@rubydogjp/openkk`, `@rubydogjp/openkk-demo`, `@rubydogjp/openkk-sim`                                                                                                                                          |
-| `@rubydogjp/openkk-memory-db-adapter`        | server_adapters  | `@rubydogjp/openkk-server-ports`, `@rubydogjp/openkk-sqlite-adapter`                                                                                                                | `@rubydogjp/openkk-demo`, `@rubydogjp/openkk-sim`                                                                                                                                                               |
-| `@rubydogjp/openkk-platform-browser-adapter` | client_adapters  | `@rubydogjp/openkk-client-ports`                                                                                                                                                    | `@rubydogjp/openkk-frontend`                                                                                                                                                                                    |
-| `@rubydogjp/openkk-print-adapter`            | client_adapters  | `@rubydogjp/openkk-client-ports`                                                                                                                                                    | `@rubydogjp/openkk-frontend`                                                                                                                                                                                    |
-| `@rubydogjp/openkk-server`                   | server           | `@rubydogjp/openkk-server-api`, `@rubydogjp/openkk-server-domain`, `@rubydogjp/openkk-server-ports`, `@rubydogjp/openkk-server-usecases`                                            | `@rubydogjp/openkk-embedded-backend`                                                                                                                                                                            |
-| `@rubydogjp/openkk-server-api`               | server           | `@rubydogjp/openkk-server-domain`, `@rubydogjp/openkk-server-ports`, `@rubydogjp/openkk-server-usecases`                                                                            | `@rubydogjp/openkk-server`                                                                                                                                                                                      |
-| `@rubydogjp/openkk-server-domain`            | server           | —                                                                                                                                                                                   | `@rubydogjp/openkk-server`, `@rubydogjp/openkk-server-api`, `@rubydogjp/openkk-server-usecases`, `@rubydogjp/openkk-sqlite-adapter`                                                                             |
-| `@rubydogjp/openkk-server-ports`             | server           | —                                                                                                                                                                                   | `@rubydogjp/openkk-file-db-adapter`, `@rubydogjp/openkk-memory-db-adapter`, `@rubydogjp/openkk-server`, `@rubydogjp/openkk-server-api`, `@rubydogjp/openkk-server-usecases`, `@rubydogjp/openkk-sqlite-adapter` |
-| `@rubydogjp/openkk-server-usecases`          | server           | `@rubydogjp/openkk-server-domain`, `@rubydogjp/openkk-server-ports`                                                                                                                 | `@rubydogjp/openkk-server`, `@rubydogjp/openkk-server-api`                                                                                                                                                      |
-| `@rubydogjp/openkk-sim`                      | app              | `@rubydogjp/openkk-client`, `@rubydogjp/openkk-embedded-backend`, `@rubydogjp/openkk-embedded-backend-adapter`, `@rubydogjp/openkk-frontend`, `@rubydogjp/openkk-memory-db-adapter` | —                                                                                                                                                                                                               |
-| `@rubydogjp/openkk-sqlite-adapter`           | server_adapters  | `@rubydogjp/openkk-server-domain`, `@rubydogjp/openkk-server-ports`                                                                                                                 | `@rubydogjp/openkk-file-db-adapter`, `@rubydogjp/openkk-memory-db-adapter`                                                                                                                                      |
+| Package                                      | 種類     | Depends on                                                                                                                                                                                                                                         | Depended by                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@rubydogjp/openkk-backend-api`              | 受付     | `@rubydogjp/openkk-engine`                                                                                                                                                                                                                         | `@rubydogjp/openkk-bundle-cli`, `@rubydogjp/openkk-bundle-demo`, `@rubydogjp/openkk-bundle-original`, `@rubydogjp/openkk-bundle-sim`, `@rubydogjp/openkk-embedded-backend-adapter`                                                                                                                                                                                  |
+| `@rubydogjp/openkk-browser-adapter`          | 外部接続 | `@rubydogjp/openkk-db-shared`, `@rubydogjp/openkk-driver`                                                                                                                                                                                          | `@rubydogjp/openkk-bundle-demo`, `@rubydogjp/openkk-bundle-original`, `@rubydogjp/openkk-bundle-sim`, `@rubydogjp/openkk-client-browser`                                                                                                                                                                                                                            |
+| `@rubydogjp/openkk-bundle-cli`               | 製品     | `@rubydogjp/openkk-backend-api`, `@rubydogjp/openkk-client-terminal`, `@rubydogjp/openkk-file-adapter`, `@rubydogjp/openkk-driver`, `@rubydogjp/openkk-embedded-backend-adapter`, `@rubydogjp/openkk-frontend-cli`                                 | —                                                                                                                                                                                                                                                                                                                                                                   |
+| `@rubydogjp/openkk-bundle-demo`              | 製品     | `@rubydogjp/openkk-backend-api`, `@rubydogjp/openkk-browser-adapter`, `@rubydogjp/openkk-client-browser`, `@rubydogjp/openkk-db-shared`, `@rubydogjp/openkk-driver`, `@rubydogjp/openkk-embedded-backend-adapter`, `@rubydogjp/openkk-frontend-ui` | —                                                                                                                                                                                                                                                                                                                                                                   |
+| `@rubydogjp/openkk-bundle-original`          | 製品     | `@rubydogjp/openkk-backend-api`, `@rubydogjp/openkk-browser-adapter`, `@rubydogjp/openkk-client-browser`, `@rubydogjp/openkk-db-shared`, `@rubydogjp/openkk-driver`, `@rubydogjp/openkk-embedded-backend-adapter`, `@rubydogjp/openkk-frontend-ui` | —                                                                                                                                                                                                                                                                                                                                                                   |
+| `@rubydogjp/openkk-bundle-sim`               | 製品     | `@rubydogjp/openkk-backend-api`, `@rubydogjp/openkk-browser-adapter`, `@rubydogjp/openkk-client-browser`, `@rubydogjp/openkk-db-shared`, `@rubydogjp/openkk-driver`, `@rubydogjp/openkk-embedded-backend-adapter`, `@rubydogjp/openkk-frontend-ui` | —                                                                                                                                                                                                                                                                                                                                                                   |
+| `@rubydogjp/openkk-client-browser`           | 動作環境 | `@rubydogjp/openkk-browser-adapter`, `@rubydogjp/openkk-driver`, `@rubydogjp/openkk-frontend-ui`                                                                                                                                                   | `@rubydogjp/openkk-bundle-demo`, `@rubydogjp/openkk-bundle-original`, `@rubydogjp/openkk-bundle-sim`                                                                                                                                                                                                                                                                |
+| `@rubydogjp/openkk-client-terminal`          | 動作環境 | `@rubydogjp/openkk-driver`, `@rubydogjp/openkk-frontend-cli`                                                                                                                                                                                       | `@rubydogjp/openkk-bundle-cli`                                                                                                                                                                                                                                                                                                                                      |
+| `@rubydogjp/openkk-db-shared`                | 共通部品 | `@rubydogjp/openkk-engine`                                                                                                                                                                                                                         | `@rubydogjp/openkk-browser-adapter`, `@rubydogjp/openkk-bundle-demo`, `@rubydogjp/openkk-bundle-original`, `@rubydogjp/openkk-bundle-sim`, `@rubydogjp/openkk-file-adapter`                                                                                                                                                                                         |
+| `@rubydogjp/openkk-driver`                   | 処理     | —                                                                                                                                                                                                                                                  | `@rubydogjp/openkk-browser-adapter`, `@rubydogjp/openkk-bundle-cli`, `@rubydogjp/openkk-bundle-demo`, `@rubydogjp/openkk-bundle-original`, `@rubydogjp/openkk-bundle-sim`, `@rubydogjp/openkk-client-browser`, `@rubydogjp/openkk-client-terminal`, `@rubydogjp/openkk-embedded-backend-adapter`, `@rubydogjp/openkk-frontend-cli`, `@rubydogjp/openkk-frontend-ui` |
+| `@rubydogjp/openkk-embedded-backend-adapter` | 外部接続 | `@rubydogjp/openkk-backend-api`, `@rubydogjp/openkk-driver`                                                                                                                                                                                        | `@rubydogjp/openkk-bundle-cli`, `@rubydogjp/openkk-bundle-demo`, `@rubydogjp/openkk-bundle-original`, `@rubydogjp/openkk-bundle-sim`                                                                                                                                                                                                                                |
+| `@rubydogjp/openkk-engine`                   | 処理     | —                                                                                                                                                                                                                                                  | `@rubydogjp/openkk-backend-api`, `@rubydogjp/openkk-db-shared`, `@rubydogjp/openkk-file-adapter`                                                                                                                                                                                                                                                                    |
+| `@rubydogjp/openkk-file-adapter`             | 外部接続 | `@rubydogjp/openkk-db-shared`, `@rubydogjp/openkk-engine`                                                                                                                                                                                          | `@rubydogjp/openkk-bundle-cli`                                                                                                                                                                                                                                                                                                                                      |
+| `@rubydogjp/openkk-frontend-cli`             | 受付     | `@rubydogjp/openkk-driver`                                                                                                                                                                                                                         | `@rubydogjp/openkk-bundle-cli`, `@rubydogjp/openkk-client-terminal`                                                                                                                                                                                                                                                                                                 |
+| `@rubydogjp/openkk-frontend-ui`              | 受付     | `@rubydogjp/openkk-driver`                                                                                                                                                                                                                         | `@rubydogjp/openkk-bundle-demo`, `@rubydogjp/openkk-bundle-original`, `@rubydogjp/openkk-bundle-sim`, `@rubydogjp/openkk-client-browser`                                                                                                                                                                                                                            |
 
 ## 再生成
 
