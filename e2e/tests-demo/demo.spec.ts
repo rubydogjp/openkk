@@ -169,9 +169,11 @@ test("serves the favicon and the icons for the app and the home screen", async (
   await page.goto("/");
   const icon = page.locator('img[src="/images/openkk-icon.png"]');
   await expect(icon).toBeVisible();
-  expect(
-    await icon.evaluate((element: HTMLImageElement) => element.naturalWidth),
-  ).toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      icon.evaluate((element: HTMLImageElement) => element.naturalWidth),
+    )
+    .toBeGreaterThan(0);
   const svgUrl = await page
     .locator('link[rel="icon"][type="image/svg+xml"]')
     .first()
