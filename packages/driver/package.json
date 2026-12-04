@@ -1,0 +1,26 @@
+{
+  "name": "@rubydogjp/openkk-driver",
+  "version": "26.3.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./backend-contract": {
+      "types": "./dist/contract/index.d.ts",
+      "import": "./dist/contract/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  },
+  "description": "オープン会計 driver — the frontend side's framework-free core: domain types and calculations, the use cases (createOpenkkDriver, the book files and more) and the ports they need (backend, platform, in-app-books, book-format); from ./backend-contract, the contract cases for backend port implementations"
+}
