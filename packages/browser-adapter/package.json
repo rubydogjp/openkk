@@ -1,0 +1,31 @@
+{
+  "name": "@rubydogjp/openkk-browser-adapter",
+  "version": "26.3.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./books": {
+      "types": "./dist/books/index.d.ts",
+      "import": "./dist/books/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@rubydogjp/openkk-db-shared": "^26.3.1",
+    "@rubydogjp/openkk-driver": "^26.3.1",
+    "@sqlite.org/sqlite-wasm": "^3.54.1-build1"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  },
+  "description": "オープン会計 adapter for web browsers: PlatformPort (PWA install, service worker, localStorage, downloads and the save picker, navigation, printing) and, from ./books, the books of the original kept in the browser (OPFS), the order they open in (tab lock, persistent storage request, move from the previous version, opening) and the reading of the previous version's storage"
+}
