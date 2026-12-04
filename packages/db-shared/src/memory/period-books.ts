@@ -389,6 +389,30 @@ export async function openPeriodBooks(
     return periods.sort(byCreation);
   }
 
+  function periodsOfUnreadableBooks(): Array<{
+    id: string;
+    archiveStatus: "active";
+    startDate: string;
+    endDate: string;
+  }> {
+    return unreadableBooks.flatMap(
+      ({ fiscalPeriodId, fiscalPeriod, olderCopyOf }) =>
+        fiscalPeriodId == null ||
+        olderCopyOf != null ||
+        fiscalPeriod.startDate == null ||
+        fiscalPeriod.endDate == null
+          ? []
+          : [
+              {
+                id: fiscalPeriodId,
+                archiveStatus: "active" as const,
+                startDate: fiscalPeriod.startDate,
+                endDate: fiscalPeriod.endDate,
+              },
+            ],
+    );
+  }
+
   async function assertNoOverlapInOtherBooks(
     userId: string,
     range: DateRange,
@@ -398,6 +422,17 @@ export async function openPeriodBooks(
       range,
       await periodsOfUser(userId, exceptBook),
     );
+  }
+
+  async function assertNoOverlapInOtherBooksOrUnreadableOnes(
+    userId: string,
+    range: DateRange,
+    exceptBook: Book | null,
+  ): Promise<void> {
+    assertNoOverlappingActiveFiscalPeriod(range, [
+      ...(await periodsOfUser(userId, exceptBook)),
+      ...periodsOfUnreadableBooks(),
+    ]);
   }
 
   async function createBook<Result>(
@@ -739,7 +774,11 @@ export async function openPeriodBooks(
           getAll: (userId) => periodsOfUser(userId, null),
           getById: (id) => dbOfPeriod(id).fiscalPeriods.getById(id),
           async create(userId, input) {
-            await assertNoOverlapInOtherBooks(userId, input, null);
+            await assertNoOverlapInOtherBooksOrUnreadableOnes(
+              userId,
+              input,
+              null,
+            );
             return createBook((bookDb) =>
               bookDb.fiscalPeriods.create(userId, input),
             );
@@ -752,7 +791,11 @@ export async function openPeriodBooks(
               input.reversalEntryIds,
               input.carryFixedAssets,
             );
-            await assertNoOverlapInOtherBooks(userId, input, null);
+            await assertNoOverlapInOtherBooksOrUnreadableOnes(
+              userId,
+              input,
+              null,
+            );
             return createBook(async (bookDb) => {
               const created = await bookDb.fiscalPeriods.create(userId, {
                 name: input.name,
@@ -819,7 +862,7 @@ export async function openPeriodBooks(
               current != null &&
               (patch.startDate != null || patch.endDate != null)
             ) {
-              await assertNoOverlapInOtherBooks(
+              await assertNoOverlapInOtherBooksOrUnreadableOnes(
                 current.userId,
                 {
                   startDate: patch.startDate ?? current.startDate,

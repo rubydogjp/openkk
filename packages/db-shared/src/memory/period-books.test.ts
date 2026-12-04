@@ -20,6 +20,7 @@ import {
   tempBookPath,
   createMemoryBookStore,
 } from "../../test-support/books.js";
+import { SCHEMA_VERSION } from "../sql/schema.js";
 import { splitBookFile } from "./book-file.js";
 import {
   type BookImportExpectation,
@@ -601,6 +602,34 @@ describe("openPeriodBooks storage", () => {
       },
     ]);
     expect(await store.list()).toHaveLength(2);
+  });
+
+  it("does not make a period on the dates of a period in a book it cannot read, so the two do not stand side by side once that book reads again", async () => {
+    const hidden = changedBookBytes(
+      await seededBookBytes(seedOf(seedPeriod("fp-hidden", period2026, USER))),
+      [
+        `UPDATE openkk_meta SET value = '${SCHEMA_VERSION + 1}' WHERE key = 'schema_version'`,
+      ],
+    );
+    const books = await openTestBooks(
+      createMemoryBookStore(new Map([["a.openkk", hidden]])),
+    );
+    expect(
+      books.adapter.unreadableBooks.map(({ fiscalPeriodId }) => fiscalPeriodId),
+    ).toEqual(["fp-hidden"]);
+
+    await expect(
+      books.adapter.db.fiscalPeriods.create(USER, period2026),
+    ).rejects.toThrow("overlaps active fiscal period fp-hidden");
+    const next = await books.adapter.db.fiscalPeriods.create(USER, period2027);
+    await expect(
+      books.adapter.db.fiscalPeriods.patch(next.id, {
+        startDate: "2026-12-01",
+      }),
+    ).rejects.toThrow("overlaps active fiscal period fp-hidden");
+    expect(
+      (await books.adapter.db.fiscalPeriods.getAll(USER)).map(({ id }) => id),
+    ).toEqual([next.id]);
   });
 
   it("keeps only the first of two books that hold the same period", async () => {
