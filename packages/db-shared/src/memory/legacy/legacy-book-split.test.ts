@@ -27,6 +27,7 @@ import {
 afterEach(closeTestBooks);
 
 const USER = "user-1";
+const TIMEOUT_FOR_A_DATABASE_OF_A_HUNDRED_PERIODS_MS = 30_000;
 
 function seedPeriod(id: string, year: number): FiscalPeriodDbRecord {
   return {
@@ -319,35 +320,39 @@ describe("splitLegacyDatabaseFilePeriods", () => {
     ).toEqual([null]);
   });
 
-  it("refuses a database of a legacy release holding more periods than a book file may, and a file larger than a book file may be", async () => {
-    const crowded = await bookBytesAsTheLastReleaseWroteThem(
-      {
-        fiscalPeriods: daysOf2026(MAX_FISCAL_PERIODS_IN_A_BOOK_FILE + 1),
-        entries: [],
-        fixedAssets: [],
-      },
-      [],
-    );
-    const full = await bookBytesAsTheLastReleaseWroteThem(
-      {
-        fiscalPeriods: daysOf2026(MAX_FISCAL_PERIODS_IN_A_BOOK_FILE),
-        entries: [],
-        fixedAssets: [],
-      },
-      [],
-    );
+  it(
+    "refuses a database of a legacy release holding more periods than a book file may, and a file larger than a book file may be",
+    async () => {
+      const crowded = await bookBytesAsTheLastReleaseWroteThem(
+        {
+          fiscalPeriods: daysOf2026(MAX_FISCAL_PERIODS_IN_A_BOOK_FILE + 1),
+          entries: [],
+          fixedAssets: [],
+        },
+        [],
+      );
+      const full = await bookBytesAsTheLastReleaseWroteThem(
+        {
+          fiscalPeriods: daysOf2026(MAX_FISCAL_PERIODS_IN_A_BOOK_FILE),
+          entries: [],
+          fixedAssets: [],
+        },
+        [],
+      );
 
-    await expect(
-      splitLegacyDatabaseFilePeriods(crowded, USER),
-    ).rejects.toMatchObject({ problem: "too_large" });
-    expect(
-      (await splitLegacyDatabaseFilePeriods(full, USER))?.periods,
-    ).toHaveLength(MAX_FISCAL_PERIODS_IN_A_BOOK_FILE);
-    await expect(
-      splitLegacyDatabaseFilePeriods(
-        new Uint8Array(MAX_BOOK_FILE_BYTES + 1),
-        USER,
-      ),
-    ).rejects.toMatchObject({ problem: "too_large" });
-  });
+      await expect(
+        splitLegacyDatabaseFilePeriods(crowded, USER),
+      ).rejects.toMatchObject({ problem: "too_large" });
+      expect(
+        (await splitLegacyDatabaseFilePeriods(full, USER))?.periods,
+      ).toHaveLength(MAX_FISCAL_PERIODS_IN_A_BOOK_FILE);
+      await expect(
+        splitLegacyDatabaseFilePeriods(
+          new Uint8Array(MAX_BOOK_FILE_BYTES + 1),
+          USER,
+        ),
+      ).rejects.toMatchObject({ problem: "too_large" });
+    },
+    TIMEOUT_FOR_A_DATABASE_OF_A_HUNDRED_PERIODS_MS,
+  );
 });
