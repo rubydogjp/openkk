@@ -11,7 +11,7 @@ const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const rootDirectory = path.resolve(scriptDirectory, "..");
 const tokensPath = path.join(
   rootDirectory,
-  "packages/client-ui/src/shared/design-tokens.ts",
+  "packages/frontend-ui/src/shared/design-tokens.ts",
 );
 const outputPath = path.join(rootDirectory, "docs", "theming.md");
 const checkOnly = process.argv.includes("--check");
@@ -103,9 +103,10 @@ const markdown = await formatGenerated(
 
 # テーマの差し替え
 
-\`@rubydogjp/openkk-client-ui\` のデザイントークンは CSS custom property
-(\`--openkk-*\`) 経由で解決される。OpenKK のコンポーネントより上の任意の要素で
+\`@rubydogjp/openkk/frontend-ui\` (開発の中では \`@rubydogjp/openkk-frontend-ui\`) のデザイントークンは
+CSS custom property (\`--openkk-*\`) 経由で解決される。OpenKK のコンポーネントより上の任意の要素で
 \`--openkk-*\` を定義すれば見た目を差し替えられる。定義しなかったトークンは既定値のまま。
+画面のモジュールを使うときは、スタイルシート \`@rubydogjp/openkk/frontend-ui/styles.css\` も読み込む。
 
 \`\`\`css
 :root {
@@ -117,10 +118,10 @@ const markdown = await formatGenerated(
 
 範囲を限定したい場合は、任意の祖先要素に付ければその配下だけに効く。
 
-\`\`\`tsx
-<div style={{ "--openkk-color-action": "#7C3AED" } as CSSProperties}>
-  <EntriesTable rows={rows} />
-</div>
+\`\`\`css
+.my-embedded-openkk {
+  --openkk-color-action: #7C3AED;
+}
 \`\`\`
 
 ## 部分的な上書き
@@ -151,7 +152,8 @@ const markdown = await formatGenerated(
 
 全 ${total} 個。
 
-${tables}`,
+${tables}
+`,
 );
 
 if (checkOnly) {

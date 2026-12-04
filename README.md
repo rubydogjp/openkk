@@ -5,9 +5,20 @@
 - **公式サイト・ドキュメント**: https://rubydog.jp/openkk
 - **開発者向け（アーキテクチャ・カスタマイズ）**: https://rubydog.jp/openkk/developer
 
+## 使う
+
+npm の `@rubydogjp/openkk` の 1 つに、モジュールごとのエントリポイントと `openkk` コマンドがあります ([説明](./resources/npm/README.md))。
+
+```bash
+npm install @rubydogjp/openkk
+npx @rubydogjp/openkk --help
+```
+
 ---
 
 ## コントリビューター向けクイックスタート
+
+Node.js 24 以上が要ります (コマンドとテストが `node:sqlite` を使うため)。
 
 ```bash
 npm install
@@ -19,10 +30,19 @@ npm run check:full # 生成物検査 + 上記 + 3アプリbuild + Playwright
 用途別のリファレンスアプリを起動:
 
 ```bash
-npm run dev:vscode:openkk # 無印版（SQLite OPFS）— port 4322
+npm run dev:vscode:original  # 無印版（データはブラウザの中。「バックアップ」で .openkk に書き出す）— port 4322
 npm run dev:vscode:sim    # Sim版（memory DB）— port 4303
 npm run dev:vscode:demo   # デモ版（サンプルデータ・再読み込みで初期化）— port 4304
 ```
+
+コマンド (ベータ) を動かす:
+
+```bash
+npx openkk init               # 今のフォルダに帳簿のファイル (book.openkk) を作る
+npx openkk periods list       # 使い方は npx openkk --help
+```
+
+アイコンは、出来上がった画像をそのまま製品に置いています (このリポジトリでは作りません)。製品ごとの `app/` の `icon.svg`・`favicon.ico`・`apple-icon.png` と、`public/icons/`・`public/images/` の PNG です。
 
 E2E テスト:
 

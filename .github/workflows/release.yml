@@ -10,10 +10,56 @@ on:
         type: boolean
         default: true
 
+permissions:
+  contents: read
+
 jobs:
-  publish:
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    steps:
+      - name: Refuse to publish from a branch
+        if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag' && !inputs.dry_run
+        run: |
+          echo "::error::publish は v で始まるタグからだけ実行する。ブランチでは dry_run のまま動かす"
+          exit 1
+
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Verify release
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: node scripts/verify-release.mjs
+
+      - run: npm ci --ignore-scripts
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium webkit firefox
+
+      - name: Full release check
+        run: npm run check:full
+
+      - name: Publish (dry run)
+        run: node scripts/publish-npm-package.mjs --dry-run
+
+      - name: Keep Playwright results of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: e2e/test-results
+          retention-days: 14
+
+  publish:
+    needs: verify
+    if: github.ref_type == 'tag' && github.event_name == 'push' || github.ref_type == 'tag' && !inputs.dry_run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
@@ -28,21 +74,13 @@ jobs:
 
       - name: Verify release
         env:
-          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: node scripts/verify-release.mjs
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
-
-      - name: Full release check
-        run: npm run check:full
-
-      - name: Publish (dry run)
-        if: github.ref_type != 'tag' || inputs.dry_run
-        run: node scripts/publish-workspaces.mjs --dry-run
+      - name: Package build
+        run: npm run build:packages
 
       - name: Publish
-        if: github.ref_type == 'tag' && !inputs.dry_run
-        run: node scripts/publish-workspaces.mjs
+        run: node scripts/publish-npm-package.mjs

@@ -1,106 +1,214 @@
 #!/usr/bin/env node
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
+import ts from "typescript";
+
+import { EXTERNALS, PORTS } from "./module-ports.mjs";
+import {
+  KINDS,
+  renderDependencyGraphNotes,
+  renderDependencyGraphPage,
+  renderDependencyGraphSvg,
+} from "./dependency-graph-page.mjs";
 import { formatGenerated } from "./format-generated.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const rootDirectory = path.resolve(scriptDirectory, "..");
-const packagesDirectory = path.join(rootDirectory, "packages");
 const outputPath = path.join(rootDirectory, "docs", "dependency-graph.md");
+const pagePath = path.join(rootDirectory, "docs", "dependency-graph.html");
+const svgPath = path.join(rootDirectory, "docs", "dependency-graph.svg");
 const checkOnly = process.argv.includes("--check");
 
-const packages = readdirSync(packagesDirectory, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => {
-    const packageJsonPath = path.join(
-      packagesDirectory,
-      entry.name,
-      "package.json",
-    );
+const rootPackage = JSON.parse(
+  readFileSync(path.join(rootDirectory, "package.json"), "utf8"),
+);
+const packages = rootPackage.workspaces
+  .map((workspace) => {
+    const packageJsonPath = path.join(rootDirectory, workspace, "package.json");
     const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8"));
     if (typeof packageJson.name !== "string" || packageJson.name === "") {
-      throw new Error(`Package name is missing: packages/${entry.name}`);
+      throw new Error(`Package name is missing: ${workspace}`);
     }
     const dependencies = Object.keys(packageJson.dependencies ?? {}).filter(
-      (dependency) =>
-        dependency === "@rubydogjp/openkk" ||
-        dependency.startsWith("@rubydogjp/openkk-"),
+      (dependency) => dependency.startsWith("@rubydogjp/openkk-"),
     );
-    return { name: packageJson.name, dependencies };
+    return {
+      name: packageJson.name,
+      workspace,
+      dependencies,
+      exports: packageJson.exports ?? {},
+    };
   })
   .sort((left, right) => left.name.localeCompare(right.name));
 
-const LAYERS = [
+const MODULE_PACKAGE_PREFIX = "@rubydogjp/openkk-";
+const SOURCE_FILE = /\.(?:ts|tsx|mts|mjs)$/;
+const TEST_FILE = /\.test\.(?:ts|tsx)$/;
+const SKIPPED_FOLDERS = new Set([
+  "node_modules",
+  "dist",
+  ".next",
+  "out",
+  "test",
+  "test-support",
+]);
+const OPENKK_MODULE_SPECIFIER = /^@rubydogjp\/openkk-([a-z-]+)(\/[a-z/-]+)?$/;
+const RELATIVE_SOURCE_EXTENSIONS = [".ts", ".tsx"];
+
+function sourceFilesOf(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((item) => {
+    const itemPath = path.join(directory, item.name);
+    if (item.isDirectory()) {
+      return SKIPPED_FOLDERS.has(item.name) ? [] : sourceFilesOf(itemPath);
+    }
+    return SOURCE_FILE.test(item.name) && !TEST_FILE.test(item.name)
+      ? [itemPath]
+      : [];
+  });
+}
+
+function moduleSpecifiersOf(file) {
+  const ast = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const found = [];
+  const visit = (node) => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier != null &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      found.push(node.moduleSpecifier.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  return found;
+}
+
+function openkkModuleImportsOf(files) {
+  const found = new Map();
+  for (const file of files) {
+    for (const specifier of moduleSpecifiersOf(file)) {
+      const match = OPENKK_MODULE_SPECIFIER.exec(specifier);
+      if (match == null) continue;
+      const imported = {
+        module: match[1],
+        key: match[2] == null ? "." : `.${match[2]}`,
+      };
+      found.set(`${imported.module} ${imported.key}`, imported);
+    }
+  }
+  return [...found.values()].sort(
+    (left, right) =>
+      left.module.localeCompare(right.module) ||
+      left.key.localeCompare(right.key),
+  );
+}
+
+function entryClosure(entryFile) {
+  const seen = new Set([entryFile]);
+  const queue = [entryFile];
+  while (queue.length > 0) {
+    const file = queue.shift();
+    for (const specifier of moduleSpecifiersOf(file)) {
+      if (!specifier.startsWith(".")) continue;
+      const base = path
+        .resolve(path.dirname(file), specifier)
+        .replace(/\.js$/, "");
+      const target = RELATIVE_SOURCE_EXTENSIONS.map(
+        (extension) => base + extension,
+      ).find((candidate) => existsSync(candidate));
+      if (target == null || seen.has(target)) continue;
+      seen.add(target);
+      queue.push(target);
+    }
+  }
+  return [...seen];
+}
+
+function codeEntriesOf(workspacePackage) {
+  const directory = path.join(rootDirectory, workspacePackage.workspace);
+  return Object.entries(workspacePackage.exports)
+    .filter(
+      ([, target]) =>
+        target != null && typeof target === "object" && "import" in target,
+    )
+    .map(([key, target]) => {
+      const base = String(target.import)
+        .replace(/^\.\/dist\//, "src/")
+        .replace(/\.js$/, "");
+      const source = RELATIVE_SOURCE_EXTENSIONS.map((extension) =>
+        path.join(directory, base + extension),
+      ).find((candidate) => existsSync(candidate));
+      if (source == null) {
+        throw new Error(
+          `${workspacePackage.name} has no source for the entry point ${key}`,
+        );
+      }
+      return { key, imports: openkkModuleImportsOf(entryClosure(source)) };
+    });
+}
+
+function moduleName(name) {
+  return name.slice(MODULE_PACKAGE_PREFIX.length);
+}
+
+const MODULE_KINDS = [
   {
-    id: "app",
-    label: "App",
-    note: "リファレンスアプリ。consumer が自前アプリに差し替える",
+    id: "bundle",
+    label: KINDS.bundle,
+    names: "bundle-*",
+    note: "動作環境・外部接続・共通部品と設定を選んで束ねた、利用者から見た 1 つの製品",
+    match: (name) => /^bundle-/.test(moduleName(name)),
+  },
+  {
+    id: "runtime",
+    label: KINDS.runtime,
+    names: "client-*・server-*",
+    note: "受付を、ある環境で動かすための薄いモジュール",
+    match: (name) => /^(?:client|server)-/.test(moduleName(name)),
+  },
+  {
+    id: "inbound",
+    label: KINDS.inbound,
+    names: "frontend-*・backend-*",
+    note: "処理を、画面 (ui)・コマンド (cli)・呼び出し (api) のどれかの形で受け付けるもの",
+    match: (name) => /^(?:frontend|backend)-/.test(moduleName(name)),
+  },
+  {
+    id: "adapter",
+    label: KINDS.adapter,
+    names: "<外部>-adapter",
+    note: "外部 (ブラウザ・ファイル・同じプロセスのバックエンド側) とつなぐ。外部ごとに 1 つで、その外部で満たせるポートをすべて持つ。両方の側が使う外部は、エントリポイントを側ごとに分ける",
+    match: (name) => /-adapter$/.test(moduleName(name)),
+  },
+  {
+    id: "shared",
+    label: KINDS.shared,
+    names: "<ポート>-shared",
+    note: "外部接続のモジュールと製品が使う、外部を知らないコード。外部なしで満たせるポートは、共通部品がそのまま満たす。図には出さない",
+    match: (name) => /-shared$/.test(moduleName(name)),
+  },
+  {
+    id: "core",
+    label: KINDS.core,
+    names: "driver・engine",
+    note: "決まり・手続き・外に求めるポート。`driver` がフロントエンド側、`engine` がバックエンド側。受付の形も、動かす場所も知らない",
     match: (name) =>
-      name === "@rubydogjp/openkk" ||
-      name === "@rubydogjp/openkk-sim" ||
-      name === "@rubydogjp/openkk-demo",
-  },
-  {
-    id: "app_support",
-    label: "App Support",
-    note: "3アプリで共有する bundle 非依存の runtime composition",
-    match: (name) => name === "@rubydogjp/openkk-frontend",
-  },
-  {
-    id: "client_adapters",
-    label: "Client Adapters",
-    note: "`OpenkkBackendPort` / `PrintPort` / `PlatformPort` の実装群。consumer は backend adapter を差し替える",
-    match: (name) =>
-      name === "@rubydogjp/openkk-embedded-backend-adapter" ||
-      name === "@rubydogjp/openkk-print-adapter" ||
-      name === "@rubydogjp/openkk-platform-browser-adapter",
-  },
-  {
-    id: "client",
-    label: "Client",
-    note: "UI アプリが消費する layer 群。consumer がそのまま流用する",
-    match: (name) =>
-      name === "@rubydogjp/openkk-client" ||
-      name.startsWith("@rubydogjp/openkk-client-"),
-  },
-  {
-    id: "embedded_backend",
-    label: "Embedded Backend",
-    note: "in-process バックエンドの composition root。クラウド利用時は不要",
-    match: (name) => name === "@rubydogjp/openkk-embedded-backend",
-  },
-  {
-    id: "server_adapters",
-    label: "Server Adapters",
-    note: "`OpenkkDbPort` の実装群。クラウド利用時は不要",
-    match: (name) =>
-      name === "@rubydogjp/openkk-file-db-adapter" ||
-      name === "@rubydogjp/openkk-sqlite-adapter" ||
-      name === "@rubydogjp/openkk-memory-db-adapter",
-  },
-  {
-    id: "server",
-    label: "Server",
-    note: "server-side host が消費する layer 群。クラウド利用時は不要",
-    match: (name) =>
-      name === "@rubydogjp/openkk-server" ||
-      name.startsWith("@rubydogjp/openkk-server-"),
+      moduleName(name) === "driver" || moduleName(name) === "engine",
   },
 ];
 
-function shortName(name) {
-  if (name === "@rubydogjp/openkk") return "openkk";
-  if (name === "@rubydogjp/openkk-sim") return "openkk-sim";
-  if (name === "@rubydogjp/openkk-demo") return "openkk-demo";
-  return name.replace(/^@rubydogjp\/openkk-/, "");
-}
-
-function resolveLayerId(name) {
-  for (const layer of LAYERS) {
-    if (layer.match(name)) return layer.id;
+function kindOf(name) {
+  for (const kind of MODULE_KINDS) {
+    if (kind.match(name)) return kind.id;
   }
   return null;
 }
@@ -125,47 +233,17 @@ function validatePackages() {
         `Unknown internal dependencies in ${workspacePackage.name}: ${dependencyNames}`,
       );
     }
-    if (resolveLayerId(workspacePackage.name) == null) {
-      throw new Error(`Package layer is not defined: ${workspacePackage.name}`);
+    if (kindOf(workspacePackage.name) == null) {
+      throw new Error(`Package kind is not defined: ${workspacePackage.name}`);
     }
   }
 }
 
-const packagesByLayer = {};
-for (const layer of LAYERS) packagesByLayer[layer.id] = [];
+const packagesByKind = {};
+for (const kind of MODULE_KINDS) packagesByKind[kind.id] = [];
 for (const workspacePackage of packages) {
-  packagesByLayer[resolveLayerId(workspacePackage.name)].push(workspacePackage);
+  packagesByKind[kindOf(workspacePackage.name)].push(workspacePackage);
 }
-
-function nodeId(name) {
-  return name.replace(/^@/, "").replace(/[/-]/g, "_");
-}
-
-const lines = [];
-lines.push("```mermaid");
-lines.push("graph LR");
-
-for (const layer of LAYERS) {
-  const items = packagesByLayer[layer.id];
-  if (items.length === 0) continue;
-  lines.push(`  subgraph ${layer.id}["${layer.label}"]`);
-  for (const workspacePackage of items) {
-    lines.push(
-      `    ${nodeId(workspacePackage.name)}["${shortName(workspacePackage.name)}"]`,
-    );
-  }
-  lines.push("  end");
-  lines.push("");
-}
-
-for (const workspacePackage of packages) {
-  for (const dependency of workspacePackage.dependencies) {
-    lines.push(`  ${nodeId(workspacePackage.name)} --> ${nodeId(dependency)}`);
-  }
-}
-lines.push("```");
-
-const mermaidBlock = lines.join("\n");
 
 const dependentsByPackageName = new Map();
 for (const workspacePackage of packages) {
@@ -180,10 +258,10 @@ for (const workspacePackage of packages) {
 }
 
 const tableLines = [];
-tableLines.push("| Package | Group | Depends on | Depended by |");
+tableLines.push("| Package | 種類 | Depends on | Depended by |");
 tableLines.push("|---|---|---|---|");
 for (const workspacePackage of packages) {
-  const layer = resolveLayerId(workspacePackage.name);
+  const kind = kindOf(workspacePackage.name);
   const dependenciesCell =
     workspacePackage.dependencies.length === 0
       ? "—"
@@ -196,55 +274,73 @@ for (const workspacePackage of packages) {
       ? "—"
       : dependents.map((dependent) => `\`${dependent}\``).join(", ");
   tableLines.push(
-    `| \`${workspacePackage.name}\` | ${layer} | ${dependenciesCell} | ${dependedCell} |`,
+    `| \`${workspacePackage.name}\` | ${KINDS[kind]} | ${dependenciesCell} | ${dependedCell} |`,
   );
 }
 const tableBlock = tableLines.join("\n");
 
-const layerDescriptionLines = LAYERS.filter(
-  (layer) => packagesByLayer[layer.id].length > 0,
+const portLines = PORTS.map((port) => {
+  const implementations = port.implementedBy.map(
+    (implementer) => `\`${implementer}\``,
+  );
+  if (port.alsoImplementedBy != null) {
+    implementations.push(port.alsoImplementedBy);
+  }
+  return `| ${port.name} | ${port.summary} | \`${port.interfaceName}\` | \`${port.definedBy}\` | ${implementations.join("、")} |`;
+}).join("\n");
+
+const kindDescriptionLines = MODULE_KINDS.filter(
+  (kind) => packagesByKind[kind.id].length > 0,
 )
-  .map((layer) => `| **${layer.label}** | ${layer.note} |`)
+  .map((kind) => `| **${kind.label}** (\`${kind.names}\`) | ${kind.note} |`)
   .join("\n");
+
+const modules = packages.map((workspacePackage) => ({
+  name: moduleName(workspacePackage.name),
+  kind: kindOf(workspacePackage.name),
+  dependencies: workspacePackage.dependencies.map(moduleName),
+  entries: codeEntriesOf(workspacePackage),
+  imports: openkkModuleImportsOf(
+    sourceFilesOf(path.join(rootDirectory, workspacePackage.workspace)),
+  ),
+}));
+const notesBlock = renderDependencyGraphNotes(modules, EXTERNALS, PORTS);
 
 const content = await formatGenerated(
   outputPath,
   `# オープン会計 dependency graph
 
-オープン会計 配下の各 npm パッケージが互いをどう依存しているかをまとめた図です。
-パッケージは全て \`@rubydogjp/\` scope。\`@rubydogjp/openkk\` がメイン (= App composition root)、それ以外は \`@rubydogjp/openkk-<short>\` 形式。
+オープン会計 のモジュール (パッケージ) が互いをどう使うかをまとめた図です。
+npm では 1 つのパッケージ \`@rubydogjp/openkk\` に入り、モジュールごとのエントリポイント \`@rubydogjp/openkk/<モジュールの名前>\` で読み込みます (開発の中のパッケージ名は \`@rubydogjp/openkk-<モジュールの名前>\`)。モジュールの種類と中の層は [\`architecture.md\`](./architecture.md) にあります。
 
-## Mermaid graph
+## 製品ごとの道すじ
 
-GitHub・VSCode の Markdown preview で Mermaid がそのまま render されます。
-LR (left-to-right) 方向: 左ほど上位 (composition root)、右ほど下位 (pure domain)。
+製品ごとに 1 列で、上の製品から下の帳簿の置き場まで、呼ばれる順に通るモジュールを縦の線で描いた図です。何列にもまたがるモジュールは、その列の製品が共通して使います。同じ図を \`dependency-graph.html\` (サイトに載せるページ) にも出しています。
 
-${mermaidBlock}
+![製品ごとに、製品から帳簿の置き場まで通るモジュールを線で描いた図](./dependency-graph.svg)
 
-## グループ説明
+${notesBlock}
 
-| Group | 役割 |
+## モジュールの種類
+
+| 種類 | 役割 |
 |---|---|
-${layerDescriptionLines}
+${kindDescriptionLines}
 
-> **Consumer app が差し替える範囲**
-> - **App** グループ → 丸ごと差し替える (自前アプリ)
-> - **App Support** → 共通 runtime composition を流用するか自前の配線へ差し替える
-> - **Client Adapters** の \`embedded-backend-adapter\` → 自社 HTTP adapter に差し替える
-> - **Client** グループ → そのまま流用 (OSS の恩恵)
-> - **Embedded Backend / Server Adapters / Server** → 使わない (バックエンドは Cloud Run 等)
+> **自前の製品を作るときに差し替える範囲**
+> - **製品** → 丸ごと差し替える (自前の製品)
+> - **動作環境** → そのまま使うか、自前の配線に差し替える
+> - **外部接続** の \`embedded-backend-adapter\` → 自前の HTTP の実装に差し替える
+> - **受付 (frontend-*)**・\`driver\`・\`browser-adapter\` → そのまま使う
+> - **backend-api・file-adapter** → サーバーを別に持つ製品では使わない。\`engine\` は、帳簿のファイルの形 (\`db-shared/memory\` の \`bookFormat\`) を通して、ブラウザの中で使う
 
-## Port interface 命名規則
+## ポートと実装
 
-\`*-ports\` パッケージで定義される interface は **Port** サフィックス、実装パッケージは **Adapter** サフィックスで区別する。
+処理のモジュールが外に求めるポートの interface は \`…Port\`、外部接続のモジュールは \`<外部>-adapter\` (外部ごとに 1 つ)、共通部品のモジュールは \`<ポート>-shared\` と名付ける。どのエントリポイントがどのポートを満たすかは \`scripts/module-ports.mjs\` に書き、\`test/port-implementations.ts\` が型で確かめる。
 
-| Interface (Port) | 定義場所 | 実装パッケージ |
-|---|---|---|
-| \`OpenkkBackendPort\` | \`client-ports\` | \`embedded-backend-adapter\`、consumer 独自 HTTP adapter |
-| \`PrintPort\` | \`client-ports\` | \`print-adapter\` |
-| \`PlatformPort\` | \`client-ports\` | \`platform-browser-adapter\` |
-| \`OpenkkDbPort\` | \`server-ports\` | \`file-db-adapter\`、\`memory-db-adapter\` |
-| \`OpenkkServerPort\` | \`server-ports\` | \`server-api\` (via \`server\` meta) |
+| ポート | 内容 | Interface | 定めるモジュール | 満たすエントリポイント |
+|---|---|---|---|---|
+${portLines}
 
 ## Per-package table
 
@@ -259,15 +355,33 @@ npm run gen-deps
 `,
 );
 
+const page = await formatGenerated(
+  pagePath,
+  renderDependencyGraphPage(modules, EXTERNALS, PORTS),
+);
+const svg = renderDependencyGraphSvg(modules, EXTERNALS, PORTS);
+
 if (checkOnly) {
-  if (readFileSync(outputPath, "utf8") !== content) {
-    throw new Error("Generated dependency graph is stale");
+  for (const [filePath, expected] of [
+    [outputPath, content],
+    [pagePath, page],
+    [svgPath, svg],
+  ]) {
+    if (!existsSync(filePath) || readFileSync(filePath, "utf8") !== expected) {
+      throw new Error(
+        `Generated ${path.relative(rootDirectory, filePath)} is stale (npm run gen-deps)`,
+      );
+    }
   }
   process.exit(0);
 }
 
 writeFileSync(outputPath, content);
+writeFileSync(pagePath, page);
+writeFileSync(svgPath, svg);
 console.log(`Generated: ${path.relative(process.cwd(), outputPath)}`);
+console.log(`Generated: ${path.relative(process.cwd(), pagePath)}`);
+console.log(`Generated: ${path.relative(process.cwd(), svgPath)}`);
 console.log(`  ${packages.length} packages scanned`);
 const dependencyCount = packages.reduce(
   (count, workspacePackage) => count + workspacePackage.dependencies.length,
@@ -276,11 +390,11 @@ const dependencyCount = packages.reduce(
 console.log(`  ${dependencyCount} dependency edges`);
 console.log("");
 console.log("Groups:");
-for (const layer of LAYERS) {
-  const items = packagesByLayer[layer.id];
+for (const kind of MODULE_KINDS) {
+  const items = packagesByKind[kind.id];
   if (items.length === 0) continue;
-  const packageNames = items
-    .map((workspacePackage) => shortName(workspacePackage.name))
+  const moduleNames = items
+    .map((workspacePackage) => moduleName(workspacePackage.name))
     .join(", ");
-  console.log(`  [${layer.label}] ${packageNames}`);
+  console.log(`  [${kind.label} (${kind.names})] ${moduleNames}`);
 }

@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const rootDirectory = path.resolve(scriptDirectory, "..");
-const packagesDirectory = path.join(rootDirectory, "packages");
+const rootPackage = JSON.parse(
+  readFileSync(path.join(rootDirectory, "package.json"), "utf8"),
+);
 
 const version = process.argv[2];
 
@@ -33,14 +35,8 @@ const DEPENDENCY_FIELDS = [
 
 const changed = [];
 
-for (const entry of readdirSync(packagesDirectory, { withFileTypes: true })) {
-  if (!entry.isDirectory()) continue;
-
-  const packageJsonPath = path.join(
-    packagesDirectory,
-    entry.name,
-    "package.json",
-  );
+for (const workspace of rootPackage.workspaces) {
+  const packageJsonPath = path.join(rootDirectory, workspace, "package.json");
   const before = readFileSync(packageJsonPath, "utf8");
   const workspacePackage = JSON.parse(before);
 
