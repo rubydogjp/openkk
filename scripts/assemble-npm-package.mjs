@@ -207,7 +207,7 @@ export function assembleNpmPackage(
     bugs: rootPackage.bugs,
     repository: rootPackage.repository,
     engines: rootPackage.engines,
-    bin: { [COMMAND_NAME]: `./${COMMAND_MODULE}/${commandFile}` },
+    bin: { [COMMAND_NAME]: `${COMMAND_MODULE}/${commandFile}` },
     exports: exportsOf(modules),
     files: [...modules.map(({ module }) => module), THIRD_PARTY_NOTICES],
     dependencies: externalDependencies(modules, "dependencies"),

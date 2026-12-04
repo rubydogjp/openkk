@@ -252,6 +252,29 @@ describe("the npm package @rubydogjp/openkk", () => {
     expect(result.stdout).toContain(assembled.version);
   });
 
+  it("leaves npm nothing to correct in its package.json when it is published", () => {
+    const fixDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "openkk-npm-package-fix-"),
+    );
+    try {
+      fs.copyFileSync(
+        path.join(packageDir, "package.json"),
+        path.join(fixDir, "package.json"),
+      );
+      const result = spawnSync("npm", ["pkg", "fix"], {
+        cwd: fixDir,
+        encoding: "utf8",
+      });
+
+      expect(result.status, result.stderr).toBe(0);
+      expect(
+        JSON.parse(fs.readFileSync(path.join(fixDir, "package.json"), "utf8")),
+      ).toEqual(assembled);
+    } finally {
+      fs.rmSync(fixDir, { recursive: true, force: true });
+    }
+  });
+
   it("points each of the 18 names published until 26.3.1 to entries this package has", () => {
     expect(OLD_PACKAGE_NAMES).toHaveLength(18);
     for (const oldName of OLD_PACKAGE_NAMES) {
