@@ -498,12 +498,15 @@
     <script>
       function postHeight() {
         window.parent.postMessage(
-          { openkkGraphH: document.documentElement.scrollHeight },
+          {
+            openkkGraphH: Math.ceil(
+              document.body.getBoundingClientRect().height,
+            ),
+          },
           "*",
         );
       }
-      window.addEventListener("load", postHeight);
-      window.addEventListener("resize", postHeight);
+      new ResizeObserver(postHeight).observe(document.body);
     </script>
   </body>
 </html>

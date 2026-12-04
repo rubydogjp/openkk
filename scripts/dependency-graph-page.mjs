@@ -992,10 +992,9 @@ body { background: var(--paper); color: var(--ink); font-family: system-ui, -app
 </div>
 <script>
 function postHeight() {
-  window.parent.postMessage({ openkkGraphH: document.documentElement.scrollHeight }, "*");
+  window.parent.postMessage({ openkkGraphH: Math.ceil(document.body.getBoundingClientRect().height) }, "*");
 }
-window.addEventListener("load", postHeight);
-window.addEventListener("resize", postHeight);
+new ResizeObserver(postHeight).observe(document.body);
 </script>
 </body>
 </html>
