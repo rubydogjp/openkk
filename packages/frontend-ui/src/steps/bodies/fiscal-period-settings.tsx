@@ -6,11 +6,17 @@ import {
   countDatedOutside,
   AppError,
   hasActiveFiscalPeriodOverlap,
+  holdsTheOpeningOfItsStart,
+  START_DATE_HELD_BY_OPENING_NOTICE,
   validateFiscalPeriodDates,
 } from "@rubydogjp/openkk-driver";
 import { AppErrorText } from "../../shared/app-error-text.js";
 import { FISCAL_PERIOD_PICKER_PATH } from "../../shell/shell-paths.js";
-import { useOpenkkAppState, useOpenkkConfig } from "../../bindings/index.js";
+import {
+  useOpenkkAppState,
+  useOpenkkAssist,
+  useOpenkkConfig,
+} from "../../bindings/index.js";
 import { palette } from "../../shared/design-tokens.js";
 import { useConfirmDialog } from "../../shared/confirm-dialog.js";
 import { ExclusiveActionLock } from "../../shared/exclusive-action-lock.js";
@@ -46,13 +52,14 @@ export function FiscalPeriodSettingsBody({
 }) {
   const router = useRouter();
   const appState = useOpenkkAppState();
+  const assist = useOpenkkAssist();
   const config = useOpenkkConfig();
   const editingLocked = config.editingPolicy.locked;
   const { confirm, dialog } = useConfirmDialog();
   const currentFiscalPeriod = appState.currentFiscalPeriod;
 
   const [name, setName] = useState(currentFiscalPeriod?.name ?? "");
-  const [startDate, setStartDate] = useState(
+  const [editedStartDate, setStartDate] = useState(
     currentFiscalPeriod?.startDate ?? "",
   );
   const [endDate, setEndDate] = useState(currentFiscalPeriod?.endDate ?? "");
@@ -68,6 +75,19 @@ export function FiscalPeriodSettingsBody({
     setEndDate(currentFiscalPeriod?.endDate ?? "");
     setScreenError(null);
   }, [currentFiscalPeriod?.id]);
+
+  const startHeldByOpening =
+    currentFiscalPeriod != null &&
+    holdsTheOpeningOfItsStart(
+      currentFiscalPeriod.opening,
+      assist.areFixedAssetsLoaded(currentFiscalPeriod.id)
+        ? assist.listFixedAssets(currentFiscalPeriod.id)
+        : [],
+    );
+  const startDate =
+    startHeldByOpening && currentFiscalPeriod != null
+      ? currentFiscalPeriod.startDate
+      : editedStartDate;
 
   const hasUnsavedSettings =
     currentFiscalPeriod != null &&
@@ -245,7 +265,8 @@ export function FiscalPeriodSettingsBody({
                 end={endDate}
                 onChangeStart={setStartDate}
                 onChangeEnd={setEndDate}
-                readOnly={isReadOnly}
+                startReadOnly={isReadOnly || startHeldByOpening}
+                endReadOnly={isReadOnly}
               />
               {isReadOnly ? null : (
                 <FormMessageSlot tone="error" id={periodProblemId}>
@@ -261,9 +282,11 @@ export function FiscalPeriodSettingsBody({
             </>
           }
           hint={
-            lockMessage == null
-              ? "開始するまでの間、名称と期間を変更できます。"
-              : null
+            lockMessage != null
+              ? null
+              : startHeldByOpening
+                ? START_DATE_HELD_BY_OPENING_NOTICE
+                : "開始するまでの間、名称と期間を変更できます。"
           }
         />
         <StepFormRow

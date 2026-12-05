@@ -2240,7 +2240,7 @@ describe("openkk cli", () => {
     );
   });
 
-  it("asks for --yes before new dates drop the reversals a period not started holds, as start does", async () => {
+  it("keeps the start of a carried period not started, which holds the opening of that start, and still moves its end", async () => {
     const { cwd, run } = workspace();
     const id = await startedPeriod(run);
     await run("opening", "set", id, "現金=100000", "元入金=100000");
@@ -2290,16 +2290,7 @@ describe("openkk cli", () => {
         }
       ).opening.journals.length;
 
-    const refused = await run(
-      "periods",
-      "update",
-      next.id,
-      "--start",
-      "2027-01-02",
-    );
-    const keptReversals = await reversalsOf();
-    const renamed = await run("periods", "update", next.id, "--name", "翌年");
-    const moved = await run(
+    const later = await run(
       "periods",
       "update",
       next.id,
@@ -2307,15 +2298,61 @@ describe("openkk cli", () => {
       "2027-01-02",
       "--yes",
     );
+    const renamed = await run("periods", "update", next.id, "--name", "翌年");
+    const movedEnd = await run(
+      "periods",
+      "update",
+      next.id,
+      "--end",
+      "2027-11-30",
+    );
 
     expect(next.opening.journals).toHaveLength(1);
-    expect(refused.code).toBe(1);
-    expect(refused.stderr).toContain("再振替 1 件");
-    expect(refused.stderr).toContain("--yes");
-    expect(keptReversals).toBe(1);
+    expect(later.code).toBe(1);
+    expect(later.stderr).toContain(
+      "期首の残高や、期首より前に取得した固定資産があるため、開始日は変えられません",
+    );
     expect(renamed.code).toBe(0);
-    expect(await reversalsOf()).toBe(0);
-    expect(moved.code).toBe(0);
+    expect(movedEnd.code).toBe(0);
+    expect(movedEnd.stdout).toContain("2027-01-01..2027-11-30");
+    expect(await reversalsOf()).toBe(1);
+  });
+
+  it("keeps the start of a period carried into another file, so it cannot reach back into the period it came from", async () => {
+    const { run } = workspace();
+    const id = await startedPeriod(run);
+    await run("opening", "set", id, "現金=100000", "元入金=100000");
+    await run("closing", "pre", id, "--yes");
+    await run("closing", "final", id, "--yes");
+    await run("periods", "receive", id);
+    await run("periods", "next", id, "--out", "2027.openkk");
+    const periodsOfTheNextFile = async () =>
+      JSON.parse(
+        (await run("--file", "2027.openkk", "periods", "list", "--json"))
+          .stdout,
+      ) as Array<{ id: string; startDate: string; endDate: string }>;
+    const nextId = (await periodsOfTheNextFile())[0]!.id;
+
+    const earlier = await run(
+      "--file",
+      "2027.openkk",
+      "periods",
+      "update",
+      nextId,
+      "--start",
+      "2026-10-01",
+      "--end",
+      "2027-09-30",
+      "--yes",
+    );
+
+    expect(earlier.code).toBe(1);
+    expect(earlier.stderr).toContain(
+      "期首の残高や、期首より前に取得した固定資産があるため、開始日は変えられません",
+    );
+    expect(await periodsOfTheNextFile()).toMatchObject([
+      { id: nextId, startDate: "2027-01-01", endDate: "2027-12-31" },
+    ]);
   });
 
   it("makes the next period in another file without carrying over while the documents of a closed period are not received", async () => {

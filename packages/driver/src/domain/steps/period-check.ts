@@ -23,6 +23,19 @@ export function countDatedOutside(
   ).length;
 }
 
+export const START_DATE_HELD_BY_OPENING_NOTICE =
+  "期首の残高や、期首より前に取得した固定資産があるため、開始日は変えられません (どれも今の開始日の時点の値です)。終了日は変えられます。別の開始日にするときは、この期間を削除して作り直してください。";
+
+export function holdsTheOpeningOfItsStart(
+  opening: { balanceLines: ReadonlyArray<{ amount: number }> },
+  fixedAssets: ReadonlyArray<{ openingBookValue: number | null }>,
+): boolean {
+  return (
+    opening.balanceLines.some((line) => line.amount !== 0) ||
+    fixedAssets.some((asset) => asset.openingBookValue !== null)
+  );
+}
+
 const DECEMBER_31 = "12-31";
 const USUAL_PRE_CLOSING_OF_A_CALENDAR_YEAR = "翌2月ごろ";
 const USUAL_PRE_CLOSING_OF_OTHER_PERIODS = "期間が終わったあと";

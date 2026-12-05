@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { AppError, MAX_ENTRY_IMPORT_ITEMS } from "@rubydogjp/openkk-engine";
+import {
+  AppError,
+  FISCAL_PERIOD_START_HELD_BY_OPENING_MESSAGE,
+  MAX_ENTRY_IMPORT_ITEMS,
+} from "@rubydogjp/openkk-engine";
 import { createOpenkkBackendApi } from "./index.js";
 import type {
   EntryLineApiRecord,
@@ -217,8 +221,7 @@ describe("backend-api fiscal periods", () => {
       fixedAsset({
         id: "asset-sold",
         fiscalPeriodId: period.id,
-        acquisitionDate: "2025-01-01",
-        openingBookValue: 90_000,
+        acquisitionDate: "2026-01-10",
         status: "sold",
         disposalDate: "2026-02-01",
         disposalPrice: 50_000,
@@ -240,7 +243,7 @@ describe("backend-api fiscal periods", () => {
     ).rejects.toThrow(/asset-sold disposal date/);
   });
 
-  it("allows a period start after an existing fixed asset acquisition date", async () => {
+  it("refuses to move the start of a period holding a fixed asset bought before it, whose opening book value is of that start, and still moves its end", async () => {
     const period = fiscalPeriod({
       id: "fp-user-1",
       userId: "user-1",
@@ -263,7 +266,70 @@ describe("backend-api fiscal periods", () => {
 
     await expect(
       backendApi.fiscalPeriods.patch(period.id, { startDate: "2026-02-01" }),
-    ).resolves.toMatchObject({ startDate: "2026-02-01" });
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      messageForUser: FISCAL_PERIOD_START_HELD_BY_OPENING_MESSAGE,
+    });
+    await expect(
+      backendApi.fiscalPeriods.patch(period.id, {
+        startDate: "2025-12-01",
+        endDate: "2026-11-30",
+      }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    await expect(
+      backendApi.fiscalPeriods.patch(period.id, {
+        startDate: "2026-01-01",
+        endDate: "2026-11-30",
+      }),
+    ).resolves.toMatchObject({
+      startDate: "2026-01-01",
+      endDate: "2026-11-30",
+    });
+  });
+
+  it("refuses to move the start of a period holding opening balances, which are of that start, and lets it move once they are all 0", async () => {
+    const db = periodsDb([
+      fiscalPeriod({
+        id: "fp-user-1",
+        userId: "user-1",
+        phase: "pre_opening",
+        opening: {
+          balanceLines: [
+            { id: "cash", accountId: "a:現金", amount: 1000 },
+            { id: "capital", accountId: "l:元入金", amount: 1000 },
+          ],
+          journals: [],
+        },
+      }),
+    ]);
+    const backendApi = createOpenkkBackendApi(db, { userId: "user-1" });
+
+    await expect(
+      backendApi.fiscalPeriods.patch("fp-user-1", {
+        startDate: "2025-10-01",
+        endDate: "2026-09-30",
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      messageForUser: FISCAL_PERIOD_START_HELD_BY_OPENING_MESSAGE,
+    });
+    expect((await db.fiscalPeriods.getById("fp-user-1"))?.startDate).toBe(
+      "2026-01-01",
+    );
+    await backendApi.fiscalPeriods.patch("fp-user-1", {
+      openingBalanceLines: [
+        { id: "cash", accountId: "a:現金", amount: 0 },
+        { id: "capital", accountId: "l:元入金", amount: 0 },
+      ],
+    });
+    expect(
+      (
+        await backendApi.fiscalPeriods.patch("fp-user-1", {
+          startDate: "2025-10-01",
+          endDate: "2026-09-30",
+        })
+      ).startDate,
+    ).toBe("2025-10-01");
   });
 
   it("refuses a period start that moves a fixed asset to the other side of it, since only the assets bought before the start have an opening book value", async () => {

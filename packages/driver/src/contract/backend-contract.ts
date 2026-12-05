@@ -1477,6 +1477,62 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
   ),
 
   contractCase(
+    "keeps the start of a period not started that holds the opening of that start, and still moves its end",
+    async (backend) => {
+      const master = await loadLatestJournalMaster(backend);
+      const withBalances = await backend.fiscalPeriods.create(PERIOD_2026);
+      await backend.fiscalPeriods.patch(withBalances.id, {
+        openingBalanceLines: [
+          {
+            id: CASH_BALANCE_LINE_ID,
+            accountId: CASH_BALANCE_LINE_ID,
+            amount: OPENING_CASH,
+          },
+          {
+            id: `l:${OWNER_EQUITY}`,
+            accountId: `l:${OWNER_EQUITY}`,
+            amount: OPENING_CASH,
+          },
+        ],
+      });
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.fiscalPeriods.patch(withBalances.id, {
+          startDate: "2026-02-01",
+        }),
+        "a new start for a period holding opening balances is refused",
+      );
+      const movedEnd = await backend.fiscalPeriods.patch(withBalances.id, {
+        endDate: "2026-11-30",
+      });
+      check(
+        movedEnd.startDate === PERIOD_2026.startDate &&
+          movedEnd.endDate === "2026-11-30",
+        "the end of a period holding opening balances still moves",
+      );
+
+      const withAsset = await backend.fiscalPeriods.create(PERIOD_2027);
+      await backend.fixedAssets.create(withAsset.id, {
+        name: "ノートパソコン",
+        acquisitionDate: "2026-06-01",
+        acquisitionCost: LAPTOP_COST,
+        usefulLife: 4,
+        depreciationMethod: "straight_line",
+        openingBookValue: LAPTOP_COST,
+        businessRate: 1,
+        bookAccountId: accountId(master, EQUIPMENT),
+      });
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.fiscalPeriods.patch(withAsset.id, {
+          startDate: "2027-02-01",
+        }),
+        "a new start for a period holding an asset bought before it is refused",
+      );
+    },
+  ),
+
+  contractCase(
     "keeps where the proceeds of a sale went and refuses it for anything but a sale",
     async (backend) => {
       const period = await journalizingPeriod(backend);
@@ -3128,37 +3184,37 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
   },
 
   contractCase(
-    "drops the carried reversals that new dates of a period not started leave outside, and keeps the others",
+    "keeps the start and the reversals of a carried period not started, and moves only its end",
     async (backend) => {
       const next = await nextPeriodWithCarriedReversal(backend);
 
       const shortened = await backend.fiscalPeriods.patch(next.id, {
         endDate: "2026-06-30",
       });
-      const moved = await backend.fiscalPeriods.patch(next.id, {
-        startDate: "2026-04-01",
-      });
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.fiscalPeriods.patch(next.id, { startDate: "2026-04-01" }),
+        "a new start for a period holding carried opening balances is refused",
+      );
 
       check(
         sameInAnyOrder(shortened.opening.journals, next.opening.journals),
-        "a reversal the new dates still hold is kept",
+        "a reversal the new end still holds is kept",
       );
+      const stored = await storedPeriod(backend, next.id);
       check(
-        moved.opening.journals.length === 0,
-        "a reversal dated before the new start is dropped",
-      );
-      check(
-        (await storedPeriod(backend, next.id)).opening.journals.length === 0,
-        "the dropped reversal is not stored",
-      );
-      check(
-        sameInAnyOrder(moved.opening.balanceLines, next.opening.balanceLines),
-        "the carried opening balances stay",
+        stored.startDate === next.startDate &&
+          sameInAnyOrder(stored.opening.journals, next.opening.journals) &&
+          sameInAnyOrder(
+            stored.opening.balanceLines,
+            next.opening.balanceLines,
+          ),
+        "the refused start leaves the start, the reversals and the opening balances as they were",
       );
       const started = await backend.fiscalPeriods.start(next.id);
       check(
         started.phase === "journalizing",
-        "the period with new dates starts",
+        "the period with a new end starts",
       );
     },
   ),

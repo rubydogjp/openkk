@@ -312,7 +312,8 @@ export function NextFiscalPeriodBody({
                   onChangeEnd={(value) => {
                     if (canEditNext) setEndDate(value);
                   }}
-                  readOnly={!canEditNext}
+                  startReadOnly={!canEditNext}
+                  endReadOnly={!canEditNext}
                 />
                 {canEnterPage ? (
                   <FormMessageSlot

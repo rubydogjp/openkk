@@ -5,6 +5,7 @@ import {
   assertEntryCollectionLineLimit,
   assertFiscalPeriodHoldsItsRecords,
   assertFiscalPeriodPatchMatchesPhase,
+  assertFiscalPeriodStartKeepsItsOpening,
   assertNoOverlappingActiveFiscalPeriod,
   assertNonBlankString,
   engineNotFoundError,
@@ -382,6 +383,11 @@ export function createOpenkkBackendApi(
           assertNoOverlappingActiveFiscalPeriod(
             effectivePeriod,
             periods.filter((period) => period.id !== id),
+          );
+          assertFiscalPeriodStartKeepsItsOpening(
+            current,
+            effectivePeriod.startDate,
+            fixedAssets,
           );
           assertFiscalPeriodHoldsItsRecords(
             effectivePeriod,

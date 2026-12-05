@@ -188,6 +188,14 @@ test("carries the rows of the closing balance sheet into the next year, and the 
   await expectStep(page, "次の期間へ");
   await clickButton(page, "次の期間を作成");
   await expectStep(page, "期間を開始");
+  await expect(
+    page.getByText(
+      "期首の残高や、期首より前に取得した固定資産があるため、開始日は変えられません",
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^開始日 / })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^終了日 / })).toBeVisible();
   await clickButton(page, "開始する");
   await clickButton(page, "開始する");
   await expectStep(page, "期首のBSを入力");

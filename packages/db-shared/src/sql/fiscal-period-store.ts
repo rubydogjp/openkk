@@ -8,6 +8,7 @@ import {
   assertEntryMatchesRules,
   assertFiscalPeriodCanCarryOver,
   assertFiscalPeriodHoldsItsRecords,
+  assertFiscalPeriodStartKeepsItsOpening,
   assertFixedAssetMatchesRules,
   assertNoOverlappingActiveFiscalPeriod,
   buildCarryoverOpeningBalances,
@@ -518,10 +519,16 @@ export function createFiscalPeriodsDb(db: SqlDb): FiscalPeriodsDb {
             endDate: updated.endDate,
             excludeFiscalPeriodId: id,
           });
+          const fixedAssets = await createFixedAssetsDb(db).getAll(id);
+          assertFiscalPeriodStartKeepsItsOpening(
+            current,
+            updated.startDate,
+            fixedAssets,
+          );
           assertFiscalPeriodHoldsItsRecords(
             updated,
             await createEntriesDb(db).getAll(id),
-            await createFixedAssetsDb(db).getAll(id),
+            fixedAssets,
           );
         }
         await db.exec({

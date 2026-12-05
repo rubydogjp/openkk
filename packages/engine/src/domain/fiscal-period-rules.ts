@@ -257,6 +257,30 @@ export function assertFiscalPeriodHoldsItsRecords(
   }
 }
 
+export const FISCAL_PERIOD_START_HELD_BY_OPENING_MESSAGE =
+  "期首の残高や、期首より前に取得した固定資産があるため、開始日は変えられません (どれも今の開始日の時点の値です)。終了日は変えられます。別の開始日にするときは、この期間を削除して作り直してください。";
+
+export function assertFiscalPeriodStartKeepsItsOpening(
+  current: {
+    id: string;
+    startDate: string;
+    opening: { balanceLines: ReadonlyArray<{ amount: number }> };
+  },
+  startDate: string,
+  fixedAssets: ReadonlyArray<{ openingBookValue: number | null }>,
+): void {
+  if (startDate === current.startDate) return;
+  const holdsTheOpeningOfItsStart =
+    current.opening.balanceLines.some((line) => line.amount !== 0) ||
+    fixedAssets.some((asset) => asset.openingBookValue !== null);
+  if (holdsTheOpeningOfItsStart) {
+    throw engineConflictError(
+      `Fiscal period ${current.id} holds the opening of ${current.startDate} and cannot start on ${startDate}`,
+      FISCAL_PERIOD_START_HELD_BY_OPENING_MESSAGE,
+    );
+  }
+}
+
 export function assertFiscalPeriodReadyForPreClosing(period: {
   id: string;
   startDate: string;

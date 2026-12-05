@@ -195,7 +195,8 @@ export function CreateFiscalPeriodPage() {
                   end={endDate}
                   onChangeStart={setStartDate}
                   onChangeEnd={setEndDate}
-                  readOnly={editingLocked}
+                  startReadOnly={editingLocked}
+                  endReadOnly={editingLocked}
                 />
                 {editingLocked ? null : (
                   <FormMessageSlot tone="error" id={periodProblemId}>
