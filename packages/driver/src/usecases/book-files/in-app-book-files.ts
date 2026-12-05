@@ -133,7 +133,10 @@ export function createInAppBookFiles(
 
   function itemOf(period: OpenkkInAppBookInFile): OpenkkBookImportItem {
     const { relation } = period;
-    if (relation.kind === "unreadable_book") {
+    if (
+      relation.kind === "unreadable_book" ||
+      relation.kind === "overlapping_unreadable_book"
+    ) {
       return {
         fiscalPeriodId: period.fiscalPeriod.id,
         fiscalPeriodName: period.fiscalPeriod.name,

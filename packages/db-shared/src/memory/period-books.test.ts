@@ -632,6 +632,40 @@ describe("openPeriodBooks storage", () => {
     ).toEqual([next.id]);
   });
 
+  it("tells a book file on the dates of a period in a book it cannot read apart from a new one, and does not import it", async () => {
+    const hidden = changedBookBytes(
+      await seededBookBytes(seedOf(seedPeriod("fp-hidden", period2026, USER))),
+      [
+        `UPDATE openkk_meta SET value = '${SCHEMA_VERSION + 1}' WHERE key = 'schema_version'`,
+      ],
+    );
+    const elsewhere = await openTestBooks(emptyStore());
+    const other = await elsewhere.adapter.db.fiscalPeriods.create(USER, {
+      name: "2026年度",
+      startDate: "2026-04-01",
+      endDate: "2027-03-31",
+    });
+    const file = await elsewhere.adapter.exportBook(other.id);
+    const books = await openTestBooks(
+      createMemoryBookStore(new Map([["a.openkk", hidden]])),
+    );
+
+    const inspected = await books.adapter.inspectBookFile(file!.bytes, USER);
+
+    expect(inspected[0]?.relation).toEqual({
+      kind: "overlapping_unreadable_book",
+      existing: books.adapter.unreadableBooks[0]!.fiscalPeriod,
+    });
+    await expect(
+      books.adapter.importBookFile(
+        file!.bytes,
+        USER,
+        expectationsOf(inspected),
+      ),
+    ).rejects.toBeInstanceOf(BookImportChangedError);
+    expect(await books.adapter.db.fiscalPeriods.getAll(USER)).toEqual([]);
+  });
+
   it("keeps only the first of two books that hold the same period", async () => {
     const bytes = await seededBookBytes(
       seedOf(seedPeriod("fp-same", period2026, USER)),

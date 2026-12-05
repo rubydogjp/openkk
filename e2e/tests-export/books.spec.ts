@@ -531,6 +531,40 @@ test("refuses a book over the same period that a newer version of the app wrote 
   ).toBe(true);
 });
 
+test("refuses a book on the dates of a period in a book this version cannot read, naming that period, and leaves that book alone", async ({
+  page,
+}) => {
+  await startApp(page);
+  const newerPath = await writeBookFileOfPeriods("newer.openkk", [
+    { name: "2026年分", startDate: "2026-01-01", endDate: "2026-12-31" },
+  ]);
+  markMadeByNewerVersion(newerPath);
+  await putBookIntoBrowser(
+    page,
+    "from-newer-version.openkk",
+    fs.readFileSync(newerPath),
+  );
+  const overlappingPath = await writeBookFileOfPeriods("2026-fy.openkk", [
+    { name: "2026年度", startDate: "2026-04-01", endDate: "2027-03-31" },
+  ]);
+  await gotoInApp(page, "/fiscal-periods");
+  await waitUntilBootPhase(page, "ready");
+
+  await importBook(page, overlappingPath);
+
+  await expect(
+    page.getByText(
+      "期間が重なる会計期間 (2026年分) があるため、「2026年度」を取り込めません",
+    ),
+  ).toBeVisible();
+  expect(await storedBookNames(page)).toEqual(["from-newer-version.openkk"]);
+  expect(
+    (await readStoredBook(page, "from-newer-version.openkk")).equals(
+      fs.readFileSync(newerPath),
+    ),
+  ).toBe(true);
+});
+
 test("takes in a compressed file written by 26.3.1 and downloads a backup as a plain book", async ({
   page,
 }) => {

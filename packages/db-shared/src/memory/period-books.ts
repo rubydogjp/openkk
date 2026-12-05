@@ -79,7 +79,8 @@ export type BookFileRelation =
       kind: "unreadable_book";
       existing: StoredFiscalPeriodLabel;
       replaceable: boolean;
-    };
+    }
+  | { kind: "overlapping_unreadable_book"; existing: StoredFiscalPeriodLabel };
 
 export type InspectedBookPeriod = {
   fiscalPeriod: FiscalPeriodDbRecord;
@@ -514,6 +515,16 @@ export async function openPeriodBooks(
     }
   }
 
+  function unreadableBookOverlapping(
+    period: FiscalPeriodDbRecord,
+  ): UnreadableBook | null {
+    if (period.archiveStatus !== "active") return null;
+    const overlapping = periodsOfUnreadableBooks().find(
+      (other) => other.id !== period.id && rangesOverlap(other, period),
+    );
+    return overlapping == null ? null : unreadableBookOfPeriod(overlapping.id);
+  }
+
   function unreadableBookOfPeriod(
     fiscalPeriodId: string,
   ): UnreadableBook | null {
@@ -559,12 +570,19 @@ export async function openPeriodBooks(
     const unreadable =
       sameBook == null ? unreadableBookOfPeriod(period.id) : null;
     if (others.length === 0) {
-      return unreadable == null
+      if (unreadable != null) {
+        return {
+          kind: "unreadable_book",
+          existing: unreadable.fiscalPeriod,
+          replaceable: unreadable.replaceable,
+        };
+      }
+      const overlappingUnreadable = unreadableBookOverlapping(period);
+      return overlappingUnreadable == null
         ? { kind: "new" }
         : {
-            kind: "unreadable_book",
-            existing: unreadable.fiscalPeriod,
-            replaceable: unreadable.replaceable,
+            kind: "overlapping_unreadable_book",
+            existing: overlappingUnreadable.fiscalPeriod,
           };
     }
     const sameDates = others[0]!;

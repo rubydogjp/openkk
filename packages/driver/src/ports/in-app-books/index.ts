@@ -31,7 +31,8 @@ export type OpenkkInAppBookRelation =
       kind: "unreadable_book";
       existing: OpenkkFiscalPeriodLabel;
       replaceable: boolean;
-    };
+    }
+  | { kind: "overlapping_unreadable_book"; existing: OpenkkFiscalPeriodLabel };
 
 export type OpenkkInAppBookInFile = {
   fiscalPeriod: OpenkkInAppBookPeriod;
