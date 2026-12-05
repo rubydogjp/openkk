@@ -856,7 +856,7 @@ describe("a journal left by the first write of a new book", () => {
           checks += 1;
           if (checks === 1) {
             const journal = fs.readFileSync(journalPath);
-            journal.writeUInt32BE(journal.readUInt32BE(12) ^ 1, 12);
+            journal[12] = journal[12]! ^ 1;
             fs.writeFileSync(journalPath, journal);
           }
         }
