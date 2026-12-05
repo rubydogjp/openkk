@@ -1904,7 +1904,9 @@ test("restores a book it cannot read from a backup of the same period, in place 
 
   await importBook(page, backup);
   const dialog = page.getByRole("alertdialog", { name: OVERWRITE_TITLE });
-  await expect(dialog).toContainText(CHANGED_OUTSIDE_MESSAGE);
+  await expect(dialog).toContainText(
+    "アプリの中の「2026年分」は読めない帳簿です。ファイルを優先して上書きすると、その帳簿は戻せません (残すときは先に、期間の選択の行の「ファイルに保存」をしてください)。",
+  );
   await dialog.getByRole("button", { name: "上書きする" }).click();
 
   await expectImported(page);

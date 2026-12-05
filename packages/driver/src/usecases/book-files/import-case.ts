@@ -10,7 +10,9 @@ export function bookImportCase(
 ): OpenkkBookImportCase {
   const { relation } = period;
   if (relation.kind === "unreadable_book") {
-    return relation.replaceable ? "changed_outside" : "held_by_newer_version";
+    return relation.replaceable
+      ? "replaces_unreadable_book"
+      : "held_by_newer_version";
   }
   if (relation.kind === "overlapping_unreadable_book") return "overlapping";
   if (relation.kind !== "same_period") return relation.kind;
