@@ -811,4 +811,68 @@ describe("a journal left by the first write of a new book", () => {
     expect(fs.readFileSync(realPath).equals(bytesBefore)).toBe(true);
     expect(fs.existsSync(`${realPath}-journal`)).toBe(false);
   });
+
+  it("says the temporary folder is the trouble, not the book, when it cannot make a copy to check a sound book on", async () => {
+    const stoppedPath = await stopTheFirstWriteOfANewBook("stopped.openkk");
+    const bookPath = path.join(path.dirname(stoppedPath), "book.openkk");
+    await bookWithAPeriod(bookPath);
+    fs.copyFileSync(`${stoppedPath}-journal`, `${bookPath}-journal`);
+    const bookBefore = fs.readFileSync(bookPath);
+    const tmpdirBefore = process.env.TMPDIR;
+    process.env.TMPDIR = path.join(path.dirname(bookPath), "no-such-folder");
+
+    let refusal: unknown = null;
+    try {
+      await openBookFileToWrite(bookPath);
+    } catch (error) {
+      refusal = error;
+    } finally {
+      process.env.TMPDIR = tmpdirBefore;
+    }
+
+    expect(refusal).toMatchObject({
+      messageForUser: expect.stringContaining("一時フォルダ"),
+    });
+    expect(refusal).not.toMatchObject({
+      messageForUser: expect.stringContaining("2 つとも消して"),
+    });
+    expect(fs.readFileSync(bookPath).equals(bookBefore)).toBe(true);
+    expect(fs.existsSync(`${bookPath}-journal`)).toBe(true);
+    const book = await openBookFileToWrite(bookPath);
+    const periods = await book.db.fiscalPeriods.getAll(USER);
+    book.close();
+    expect(periods.map((period) => period.name)).toEqual(["2026年分"]);
+  });
+
+  it("removes only the journal it checked, and looks again when another one took its place meanwhile", async () => {
+    const bookPath = await stopTheFirstWriteOfANewBook("book.openkk");
+    const journalPath = `${bookPath}-journal`;
+    const prepare = DatabaseSync.prototype.prepare;
+    let checks = 0;
+    const anotherJournalMeanwhile = vi
+      .spyOn(DatabaseSync.prototype, "prepare")
+      .mockImplementation(function (this: DatabaseSync, sql: string) {
+        if (sql === "PRAGMA integrity_check") {
+          checks += 1;
+          if (checks === 1) {
+            const journal = fs.readFileSync(journalPath);
+            journal.writeUInt32BE(journal.readUInt32BE(12) ^ 1, 12);
+            fs.writeFileSync(journalPath, journal);
+          }
+        }
+        return prepare.call(this, sql);
+      });
+
+    let book;
+    try {
+      book = await openBookFileToWrite(bookPath);
+    } finally {
+      anotherJournalMeanwhile.mockRestore();
+    }
+    book.close();
+
+    expect(checks).toBe(2);
+    expect(fs.existsSync(journalPath)).toBe(false);
+    expect(fs.statSync(bookPath).size).toBeGreaterThan(0);
+  });
 });
