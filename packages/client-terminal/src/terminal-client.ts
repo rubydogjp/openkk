@@ -290,9 +290,18 @@ const EXIT_CODE_BASE_OF_A_SIGNAL = 128;
 const SQLITE_JOURNAL_SUFFIX = "-journal";
 const filesToRemoveIfInterrupted = new Set<string>();
 
+function fileAtTheEndOfLinks(filePath: string): string {
+  try {
+    return fs.realpathSync(filePath);
+  } catch {
+    return filePath;
+  }
+}
+
 function removeBookFiles(filePath: string): void {
-  fs.rmSync(filePath, { force: true });
-  fs.rmSync(`${filePath}${SQLITE_JOURNAL_SUFFIX}`, { force: true });
+  const bookPath = fileAtTheEndOfLinks(filePath);
+  fs.rmSync(bookPath, { force: true });
+  fs.rmSync(`${bookPath}${SQLITE_JOURNAL_SUFFIX}`, { force: true });
 }
 
 function removeFilesAndExit(signal: NodeJS.Signals): void {

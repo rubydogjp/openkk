@@ -503,6 +503,46 @@ describe("openkk cli", () => {
     expect((await run("init")).code).toBe(0);
   });
 
+  it("keeps the link and removes the empty file it made at the link's target when making a new book file through a link fails", async () => {
+    const { cwd, run } = workspace();
+    fs.mkdirSync(path.join(cwd, "real"));
+    fs.symlinkSync(
+      path.join("real", "book.openkk"),
+      path.join(cwd, "link.openkk"),
+    );
+    const exec = DatabaseSync.prototype.exec;
+    const diskFull = vi
+      .spyOn(DatabaseSync.prototype, "exec")
+      .mockImplementation(function (this: DatabaseSync, sql: string) {
+        if (sql === "COMMIT") {
+          throw Object.assign(new Error("database or disk is full"), {
+            errcode: 13,
+          });
+        }
+        return exec.call(this, sql);
+      });
+
+    let failed;
+    try {
+      failed = await run("--file", "link.openkk", "init");
+    } finally {
+      diskFull.mockRestore();
+    }
+
+    expect(failed.code).toBe(1);
+    expect(fs.lstatSync(path.join(cwd, "link.openkk")).isSymbolicLink()).toBe(
+      true,
+    );
+    expect(fs.readdirSync(path.join(cwd, "real"))).toEqual([]);
+    expect((await run("--file", "link.openkk", "init")).code).toBe(0);
+    expect(fs.lstatSync(path.join(cwd, "link.openkk")).isSymbolicLink()).toBe(
+      true,
+    );
+    expect(
+      fs.statSync(path.join(cwd, "real", "book.openkk")).size,
+    ).toBeGreaterThan(0);
+  });
+
   it("puts a new book file at its name only when it is whole, and leaves no working file", async () => {
     const { cwd, run } = workspace();
     const id = await startedPeriod(run);
