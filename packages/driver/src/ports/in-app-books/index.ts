@@ -81,4 +81,8 @@ export interface OpenkkInAppBooksPort {
     expectations: readonly OpenkkInAppBookExpectation[],
   ): Promise<OpenkkInAppBookPeriod[]>;
   problemOf(error: unknown): OpenkkInAppBookProblem | null;
+  stoppedImportOf(error: unknown): {
+    fiscalPeriodIdsTakenIn: readonly string[];
+    failure: unknown;
+  } | null;
 }

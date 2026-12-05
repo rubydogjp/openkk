@@ -317,24 +317,20 @@ export function createInAppBookFiles(
           } catch (error) {
             rememberWhatTheFileHolds();
             notify();
+            const stopped = books.stoppedImportOf(error);
+            if (stopped == null) throw bookFileError(books, error);
             const stoppedAt = incoming.find(
               ({ fiscalPeriod }) =>
-                books.lastChangedAt(fiscalPeriod.id) ===
-                lastChangedBefore.get(fiscalPeriod.id),
+                !stopped.fiscalPeriodIdsTakenIn.includes(fiscalPeriod.id),
             );
-            const importedCount = incoming.filter(
-              ({ fiscalPeriod }) =>
-                books.lastChangedAt(fiscalPeriod.id) !==
-                lastChangedBefore.get(fiscalPeriod.id),
-            ).length;
-            if (importedCount === 0 || stoppedAt == null) {
-              throw bookFileError(books, error);
+            if (stoppedAt == null) {
+              throw bookFileError(books, stopped.failure);
             }
             throw new OpenkkBookImportStoppedError(
-              importedCount,
+              stopped.fiscalPeriodIdsTakenIn.length,
               incoming.length,
               stoppedAt.fiscalPeriod.name,
-              bookFileError(books, error),
+              bookFileError(books, stopped.failure),
             );
           }
           rememberWhatTheFileHolds();

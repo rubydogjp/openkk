@@ -21,6 +21,7 @@ import {
   type PeriodBooks,
 } from "@rubydogjp/openkk-db-shared/memory";
 import {
+  changedBookBytes,
   createMemoryBookStore,
   seededBookBytes,
 } from "../packages/db-shared/test-support/books.js";
@@ -429,36 +430,77 @@ describe("in-app book files: save", () => {
       entries: [],
       fixedAssets: [],
     });
-    const firstPeriod = await seededBookBytes({
-      fiscalPeriods: [seedPeriod("fp-2026", 2026)],
-      entries: [],
-      fixedAssets: [],
-    });
-    const app = await openApp();
-    const periodBooks = app.books.periodBooks;
-    const files = bookFilesOver(
-      {
-        ...periodBooks,
-        importBookFile: async (_bytes, userId, expectations) => {
-          await periodBooks.importBookFile(firstPeriod, userId, [
-            expectations[0]!,
-          ]);
-          throw new Error("the second book could not be stored");
-        },
+    const store = emptyStore();
+    let refuseNewBooksAfter: number | null = null;
+    const storeRefusingTheSecondBook = {
+      ...store,
+      async write(name: string, bytes: Uint8Array) {
+        if (refuseNewBooksAfter != null) {
+          if (refuseNewBooksAfter === 0) {
+            throw new Error("the second book could not be stored");
+          }
+          refuseNewBooksAfter -= 1;
+        }
+        await store.write(name, bytes);
       },
-      {},
-    );
+    };
+    const { periodBooks } = await openTestBooks(storeRefusingTheSecondBook);
+    const files = bookFilesOver(periodBooks, {});
     const plan = await files.inspect(bothPeriods);
+    refuseNewBooksAfter = 1;
 
     const stopped = await plan.apply().catch((error: unknown) => error);
 
     expect(stopped).toBeInstanceOf(OpenkkBookImportStoppedError);
     expect(bookFileProblemMessage(stopped)).toBe(
-      "2 件のうち 1 件を取り込みました。「2027年分」は取り込めませんでした。",
+      "2 件のうち 1 件を取り込みました。「2027年分」は取り込めませんでした (ブラウザに保存できませんでした。もう一度やり直してください)。",
     );
     expect(
-      (await app.db.fiscalPeriods.getAll(USER)).map(({ id }) => id),
+      (await periodBooks.db.fiscalPeriods.getAll(USER)).map(({ id }) => id),
     ).toEqual(["fp-2026"]);
+  });
+
+  it("tells that a period of the file came in before the import stopped, even when it kept the stamp of the book it replaced", async () => {
+    const store = emptyStore();
+    let refusingNewBooks = false;
+    const storeRefusingNewBooks = {
+      ...store,
+      async write(name: string, bytes: Uint8Array) {
+        if (refusingNewBooks && !(await store.list()).includes(name)) {
+          throw new Error("a new book could not be stored");
+        }
+        await store.write(name, bytes);
+      },
+    };
+    const { periodBooks } = await openTestBooks(storeRefusingNewBooks);
+    const period = await periodBooks.db.fiscalPeriods.create(USER, {
+      name: "2026年分",
+      startDate: "2026-01-01",
+      endDate: "2026-12-31",
+    });
+    await periodBooks.flush();
+    const exported = (await periodBooks.exportBook(period.id))!;
+    const file = changedBookBytes(exported.bytes, [
+      `UPDATE fiscal_periods SET data = json_set(data, '$.name', '2026年分 (別の写し)') WHERE id = '${period.id}'`,
+      `INSERT INTO fiscal_periods SELECT 'zz-2030', user_id, json_set(data, '$.id', 'zz-2030', '$.name', '2030年分', '$.startDate', '2030-01-01', '$.endDate', '2030-12-31'), created_at, updated_at FROM fiscal_periods WHERE id = '${period.id}'`,
+    ]);
+    const files = bookFilesOver(periodBooks, {});
+    const plan = await files.inspect(file);
+    expect(plan.items.map((item) => item.case)).toEqual([
+      "changed_both",
+      "new",
+    ]);
+    refusingNewBooks = true;
+
+    const stopped = await plan.apply().catch((error: unknown) => error);
+
+    expect(stopped).toBeInstanceOf(OpenkkBookImportStoppedError);
+    expect(bookFileProblemMessage(stopped)).toBe(
+      "2 件のうち 1 件を取り込みました。「2030年分」は取り込めませんでした (ブラウザに保存できませんでした。もう一度やり直してください)。",
+    );
+    expect((await periodBooks.db.fiscalPeriods.getById(period.id))?.name).toBe(
+      "2026年分 (別の写し)",
+    );
   });
 
   it("counts an import as done but tells that not every book is stored when storing fails afterwards", async () => {

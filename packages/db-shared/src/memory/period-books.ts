@@ -100,6 +100,9 @@ export type BookFileImportProblem =
   "not_a_book" | "newer_version" | "another_user" | "books_changed";
 
 function bookFileImportProblemOf(error: unknown): BookFileImportProblem | null {
+  if (error instanceof BookImportStoppedPartwayError) {
+    return bookFileImportProblemOf(error.failure);
+  }
   if (error instanceof BookFileFormatError) {
     return error.problem === "newer_schema" ? "newer_version" : "not_a_book";
   }
@@ -113,6 +116,30 @@ export class BookOfAnotherUserError extends Error {
     super("the book file holds only fiscal periods of another user");
     this.name = "BookOfAnotherUserError";
   }
+}
+
+export class BookImportStoppedPartwayError extends Error {
+  constructor(
+    readonly fiscalPeriodIdsTakenIn: readonly string[],
+    readonly failure: unknown,
+  ) {
+    super(
+      `the import stopped after ${fiscalPeriodIdsTakenIn.length} fiscal periods were taken in: ${failure instanceof Error ? failure.message : String(failure)}`,
+      { cause: failure },
+    );
+    this.name = "BookImportStoppedPartwayError";
+  }
+}
+
+function stoppedImportOf(
+  error: unknown,
+): { fiscalPeriodIdsTakenIn: readonly string[]; failure: unknown } | null {
+  return error instanceof BookImportStoppedPartwayError
+    ? {
+        fiscalPeriodIdsTakenIn: error.fiscalPeriodIdsTakenIn,
+        failure: error.failure,
+      }
+    : null;
 }
 
 export class BookImportChangedError extends Error {
@@ -149,6 +176,9 @@ export type PeriodBooks = {
     expectations: readonly BookImportExpectation[],
   ): Promise<FiscalPeriodDbRecord[]>;
   problemOf(error: unknown): BookFileImportProblem | null;
+  stoppedImportOf(
+    error: unknown,
+  ): { fiscalPeriodIdsTakenIn: readonly string[]; failure: unknown } | null;
   close(): void;
 };
 
@@ -1057,6 +1087,12 @@ export async function openPeriodBooks(
           }
           imported.push(period.fiscalPeriod);
         }
+      } catch (error) {
+        if (imported.length === 0) throw error;
+        throw new BookImportStoppedPartwayError(
+          imported.map(({ id }) => id),
+          error,
+        );
       } finally {
         notify();
       }
@@ -1129,6 +1165,7 @@ export async function openPeriodBooks(
     importBookFile: (bytes, userId, expectations) =>
       bookOperations.import(bytes, userId, expectations),
     problemOf: bookFileImportProblemOf,
+    stoppedImportOf,
     close() {
       for (const book of books.splice(0)) book.close();
       blank.close();
