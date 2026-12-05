@@ -79,6 +79,8 @@ const NEW_BUTTON_LABEL = "新規";
 const REMOVE_FROM_LIST_LABEL = "リストから削除";
 const SAVE_UNREADABLE_BOOK_LABEL = "ファイルに保存";
 const UNREADABLE_BOOK_SAVED_MESSAGE = "帳簿のファイルを保存しました";
+const UNREADABLE_BOOK_DOWNLOADED_MESSAGE =
+  "帳簿のファイルをダウンロードしました。ファイルが保存されたか、ブラウザのダウンロードの一覧で確かめてください";
 const UNREADABLE_BOOK_NOT_SAVED_MESSAGE =
   "帳簿のファイルを保存できませんでした";
 const REMOVE_FAILED_MESSAGE = "リストから削除できませんでした";
@@ -155,8 +157,11 @@ export function FiscalPeriodsContent() {
       return `「${period.name}」のデータを消します (戻せません)。`;
     }
     const state = saveTracking.getState(period);
-    return state == null || state.hasUnsavedChanges
-      ? `「${period.name}」をこの端末から消すと、バックアップしていない変更は戻せません。`
+    if (state == null || state.hasUnsavedChanges) {
+      return `「${period.name}」をこの端末から消すと、バックアップしていない変更は戻せません。`;
+    }
+    return state.lastSavedByDownload
+      ? `「${period.name}」をこの端末から消します。バックアップはダウンロードしたので、ファイルが保存されているかを確かめてから消してください (ファイルがあれば「${OPEN_BUTTON_LABEL}」で戻せます)。`
       : `「${period.name}」をこの端末から消します (バックアップのファイルがあれば「${OPEN_BUTTON_LABEL}」で戻せます)。`;
   };
 
@@ -215,10 +220,13 @@ export function FiscalPeriodsContent() {
         run: () => {
           saveTracking.saveUnreadableBookFile(book.key).then(
             (result) => {
-              if (result === "saved") {
+              if (result !== "cancelled") {
                 notices.show({
                   tone: "success",
-                  message: UNREADABLE_BOOK_SAVED_MESSAGE,
+                  message:
+                    result === "downloaded"
+                      ? UNREADABLE_BOOK_DOWNLOADED_MESSAGE
+                      : UNREADABLE_BOOK_SAVED_MESSAGE,
                 });
               }
             },

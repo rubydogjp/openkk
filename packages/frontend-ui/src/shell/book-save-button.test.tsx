@@ -20,6 +20,7 @@ function bookSave(state: { saving: boolean; failed: boolean }) {
       fileName: "2026年分.openkk",
       hasUnsavedChanges: true,
       lastSavedAt: null,
+      lastSavedByDownload: false,
       reminderDue: false,
       save: async () => "saved" as const,
     },

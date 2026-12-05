@@ -183,7 +183,7 @@ SQLite の単一接続では、トランザクションへ別操作が混入し�
 
 driver の `createInAppBookFiles` が `OpenkkBookFiles` を作り、画面は `useOpenkkBookFile` / `useOpenkkBookFiles` で使う。Sim版・デモ版は `createRecordsBookFiles` を使う (下の「帳簿でない製品のバックアップ」)。
 
-- バックアップ: 今の期間の帳簿を `<期間名>.openkk` として渡す (platform ポートの `files.saveBookFile`。`browser-adapter` では `deliverBookFile`)。`showSaveFilePicker` があればその窓で選んだファイルに書き、書けたら `saved`、窓を閉じたら `cancelled` を返す。なければ、スマホは共有シート、それ以外はダウンロード (こちらは渡した時点で `saved`)。共有シートが閉じる以外の理由で断ったとき (操作から時間がたって `NotAllowedError` になったときなど) は、ダウンロードに切り替える。`saved` のときだけ、バックアップしたときの `last_changed_at` と日時を localStorage (`openkk.book-save:<期間ID>`) に覚える。
+- バックアップ: 今の期間の帳簿を `<期間名>.openkk` として渡す (platform ポートの `files.saveBookFile`。`browser-adapter` では `deliverBookFile`)。`showSaveFilePicker` があればその窓で選んだファイルに書き、書けたら `saved`、窓を閉じたら `cancelled` を返す。なければ、スマホは共有シート (渡せたら `saved`)、それ以外はダウンロード (ファイルができたかはアプリから分からないので `downloaded`)。共有シートが閉じる以外の理由で断ったとき (操作から時間がたって `NotAllowedError` になったときなど) は、ダウンロードに切り替える。`saved` と `downloaded` のときに、バックアップしたときの `last_changed_at` と日時と、ダウンロードだったか (`byDownload`) を localStorage (`openkk.book-save:<期間ID>`) に覚える。ダウンロードだったときは、知らせで「…ファイルが保存されたか、ブラウザのダウンロードの一覧で確かめてください」と言い、期間の削除の確かめでも、ファイルが保存されているかを確かめてから消すように言う (ダウンロードを断ったブラウザでも「前回」になるため)。
 - 左上の表示: データを削除済みの期間 (`purged`) は、バックアップするものがないので変更なしと扱う (催促もしない)。ほかは、帳簿の `last_changed_at` が覚えた値と違えば「バックアップしていない変更があります」、同じなら「前回 11/3」。変更があって、前のバックアップ (まだなら期間を作った日) から 30 日たっていれば、重ねて出す知らせで伝える (閉じられる。次に開いたときにまた出す)。
 - 取り込みは復元で、混ぜない。ファイルの中の期間ごとに、今ある期間との関係を見る (in-app-books ポートの `inspectBookFile`)。
   - 同じ ID の期間がない・日付の重なる期間もない: 新しい期間として足す (確かめない)。

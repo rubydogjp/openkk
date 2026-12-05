@@ -112,5 +112,5 @@ export async function deliverBookFile(
     }
   }
   browserFiles.save(bytes, fileName, OPENKK_BOOK_MIME_TYPE);
-  return "saved";
+  return "downloaded";
 }

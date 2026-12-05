@@ -78,6 +78,7 @@ function sameState(left: OpenkkBookFileState, right: OpenkkBookFileState) {
     left.fileName === right.fileName &&
     left.hasUnsavedChanges === right.hasUnsavedChanges &&
     left.lastSavedAt === right.lastSavedAt &&
+    left.lastSavedByDownload === right.lastSavedByDownload &&
     left.reminderDue === right.reminderDue
   );
 }
@@ -213,6 +214,7 @@ export function createInAppBookFiles(
         fileName: bookFileNameOf(fiscalPeriod.name),
         hasUnsavedChanges,
         lastSavedAt: record?.savedAt ?? null,
+        lastSavedByDownload: record?.byDownload ?? false,
         reminderDue:
           hasUnsavedChanges &&
           now -
@@ -253,9 +255,10 @@ export function createInAppBookFiles(
       records.write(fiscalPeriodId, {
         savedAt: options.now(),
         lastChangedAt: exported.lastChangedAt,
+        byDownload: result === "downloaded",
       });
       notify();
-      return "saved";
+      return result;
     },
     async inspect(bytes) {
       let legacySplit: LegacyDatabaseFileSplit | null;
@@ -304,7 +307,11 @@ export function createInAppBookFiles(
             for (const [fiscalPeriodId, before] of lastChangedBefore) {
               const lastChangedAt = books.lastChangedAt(fiscalPeriodId);
               if (lastChangedAt == null || lastChangedAt === before) continue;
-              records.write(fiscalPeriodId, { savedAt, lastChangedAt });
+              records.write(fiscalPeriodId, {
+                savedAt,
+                lastChangedAt,
+                byDownload: false,
+              });
             }
           };
           let imported;

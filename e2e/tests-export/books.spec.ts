@@ -45,6 +45,8 @@ const INDEXES_THE_LAST_RELEASE_MADE = [
 ];
 const UNSAVED_STATUS = "バックアップしていない変更があります";
 const SAME_MESSAGE = "今のデータと同じです";
+const BACKUP_DOWNLOADED_MESSAGE =
+  "バックアップをダウンロードしました。ファイルが保存されたか、ブラウザのダウンロードの一覧で確かめてください";
 const OVERWRITE_TITLE = "ファイルでの上書き";
 const KEPT_IN_BROWSER_MESSAGE = "データはこのブラウザの中だけにあります";
 const CHANGED_OUTSIDE_MESSAGE =
@@ -267,12 +269,12 @@ test("removes a started period from the list, saying first whether it was backed
     chooseFromRowMenu(startedRow, "バックアップ"),
   );
   await expect(
-    page.getByRole("status").filter({ hasText: "バックアップしました" }),
+    page.getByRole("status").filter({ hasText: BACKUP_DOWNLOADED_MESSAGE }),
   ).toBeVisible();
   await expect(startedRow).not.toContainText("未バックアップ");
   await chooseFromRowMenu(startedRow, "リストから削除");
   await expect(confirmation).toContainText(
-    "「2026年分」をこの端末から消します (バックアップのファイルがあれば「開く」で戻せます)。",
+    "「2026年分」をこの端末から消します。バックアップはダウンロードしたので、ファイルが保存されているかを確かめてから消してください (ファイルがあれば「開く」で戻せます)。",
   );
   await confirmation.getByRole("button", { name: "削除する" }).click();
   await expect(startedRow).toHaveCount(0);
@@ -585,7 +587,7 @@ test("takes in a compressed file written by 26.3.1 and downloads a backup as a p
   );
 
   await expect(
-    page.getByRole("status").filter({ hasText: "バックアップしました" }),
+    page.getByRole("status").filter({ hasText: BACKUP_DOWNLOADED_MESSAGE }),
   ).toBeVisible();
   await expect(saveStatus(page)).toHaveText(/^前回 /);
   expect(await readBookPeriods(backupPath)).toEqual([

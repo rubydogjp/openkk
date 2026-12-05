@@ -210,7 +210,10 @@ test("backs up the current period from the period menu at any time", async ({
 
   expect(download.suggestedFilename()).toBe("デモ期間2026年分.openkk");
   await expect(
-    page.getByRole("status").filter({ hasText: "バックアップしました" }),
+    page.getByRole("status").filter({
+      hasText:
+        "バックアップをダウンロードしました。ファイルが保存されたか、ブラウザのダウンロードの一覧で確かめてください",
+    }),
   ).toBeVisible();
   const [backup, ...others] = await readBackedUpPeriods(
     (await download.path())!,

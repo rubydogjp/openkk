@@ -43,6 +43,7 @@ import {
 import { isDayBefore, reversalCandidateLabel } from "./opening-bs-carryover.js";
 import { useUnsavedPageInput } from "../../shared/leave-guard.js";
 import { useRouter } from "../../routing/routing.js";
+import { backupResultMessage } from "../../shell/backup-notices.js";
 import { useMountedRef } from "../../shared/mounted-ref.js";
 import { useOpenkkNotices } from "../../shared/notices/notices.js";
 import { AskBeforeLeavingOnBack } from "../../shared/ask-before-leaving-on-back.js";
@@ -280,7 +281,7 @@ export function NextFiscalPeriodBody({
     setIsSavingBackup(true);
     try {
       const result = await bookFiles.save(currentFiscalPeriod.id);
-      setBackupMessage(result === "saved" ? "バックアップしました" : null);
+      setBackupMessage(backupResultMessage(result));
       setScreenError(null);
     } catch (error) {
       setScreenError(

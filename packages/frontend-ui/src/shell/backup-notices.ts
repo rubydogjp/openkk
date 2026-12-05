@@ -1,6 +1,7 @@
 import {
   bookFileProblemMessage,
   OpenkkBookFileError,
+  type OpenkkBookFileSaveResult,
   type OpenkkBookFiles,
 } from "@rubydogjp/openkk-driver";
 
@@ -10,7 +11,17 @@ import type { NoticeResult } from "../shared/notices/notice-board.js";
 
 export const BACKUP_LABEL = "バックアップ";
 const BACKED_UP_MESSAGE = "バックアップしました";
+const BACKUP_DOWNLOADED_MESSAGE =
+  "バックアップをダウンロードしました。ファイルが保存されたか、ブラウザのダウンロードの一覧で確かめてください";
 export const BACKUP_FAILED_MESSAGE = "バックアップできませんでした";
+
+export function backupResultMessage(
+  result: OpenkkBookFileSaveResult,
+): string | null {
+  if (result === "saved") return BACKED_UP_MESSAGE;
+  if (result === "downloaded") return BACKUP_DOWNLOADED_MESSAGE;
+  return null;
+}
 
 export function backupFailureReason(error: unknown): string | null {
   return error instanceof OpenkkBookFileError
@@ -29,9 +40,8 @@ export function backUpTellingTheResult(input: {
   void input.bookFiles
     .save(input.fiscalPeriodId)
     .then((result) => {
-      if (result === "saved") {
-        input.showNotice({ tone: "success", message: BACKED_UP_MESSAGE });
-      }
+      const message = backupResultMessage(result);
+      if (message != null) input.showNotice({ tone: "success", message });
     })
     .catch((error: unknown) => {
       debugAppError(error);

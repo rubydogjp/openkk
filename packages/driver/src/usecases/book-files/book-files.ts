@@ -16,6 +16,7 @@ export type OpenkkBookFileState = {
   fileName: string;
   hasUnsavedChanges: boolean;
   lastSavedAt: number | null;
+  lastSavedByDownload: boolean;
   reminderDue: boolean;
 };
 

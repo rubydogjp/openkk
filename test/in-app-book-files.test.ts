@@ -546,6 +546,7 @@ describe("in-app book files: save", () => {
       fileName: "2026年分.openkk",
       hasUnsavedChanges: true,
       lastSavedAt: null,
+      lastSavedByDownload: false,
       reminderDue: false,
     });
     expect(
@@ -583,9 +584,32 @@ describe("in-app book files: save", () => {
       fileName: "2026年分.openkk",
       hasUnsavedChanges: false,
       lastSavedAt: app.state.now,
+      lastSavedByDownload: false,
       reminderDue: false,
     });
     expect(notified.length).toBeGreaterThan(0);
+  });
+
+  it("remembers a backup only handed to a download as one, and tells that it was a download, whose file the app cannot check", async () => {
+    const app = await openApp();
+    const period = await app.db.fiscalPeriods.create(USER, period2026);
+    app.state.deliveryResult = "downloaded";
+
+    const result = await app.files.save(period.id);
+
+    expect(result).toBe("downloaded");
+    expect(app.files.saveTracking.getState(period)).toEqual({
+      fileName: "2026年分.openkk",
+      hasUnsavedChanges: false,
+      lastSavedAt: app.state.now,
+      lastSavedByDownload: true,
+      reminderDue: false,
+    });
+    app.state.deliveryResult = "saved";
+    await app.files.save(period.id);
+    expect(app.files.saveTracking.getState(period)?.lastSavedByDownload).toBe(
+      false,
+    );
   });
 
   it("keeps a change made while the file was being saved as not backed up", async () => {
@@ -603,6 +627,7 @@ describe("in-app book files: save", () => {
       fileName: "2026年.openkk",
       hasUnsavedChanges: true,
       lastSavedAt: app.state.now,
+      lastSavedByDownload: false,
       reminderDue: false,
     });
   });
@@ -655,6 +680,7 @@ describe("in-app book files: save", () => {
       fileName: "2026年.openkk",
       hasUnsavedChanges: true,
       lastSavedAt: savedAt,
+      lastSavedByDownload: false,
       reminderDue: false,
     });
   });
@@ -747,6 +773,7 @@ describe("in-app book files: reminder times", () => {
     expect(files.saveTracking.getState(period)).toMatchObject({
       hasUnsavedChanges: true,
       lastSavedAt: null,
+      lastSavedByDownload: false,
       reminderDue: false,
     });
     app.state.now = movedAt + BOOK_SAVE_REMINDER_INTERVAL_MS - 1;
@@ -757,6 +784,7 @@ describe("in-app book files: reminder times", () => {
     expect(files.saveTracking.getState(period)).toMatchObject({
       hasUnsavedChanges: false,
       lastSavedAt: app.state.now,
+      lastSavedByDownload: false,
       reminderDue: false,
     });
   });
@@ -878,6 +906,7 @@ describe("in-app book files: import", () => {
     expect(app.files.saveTracking.getState(other)).toMatchObject({
       hasUnsavedChanges: false,
       lastSavedAt: app.state.now,
+      lastSavedByDownload: false,
     });
   });
 
@@ -1653,6 +1682,7 @@ describe("a database of the previous version opened as a file", () => {
     expect(app.files.saveTracking.getState(period)).toMatchObject({
       hasUnsavedChanges: true,
       lastSavedAt: null,
+      lastSavedByDownload: false,
       reminderDue: false,
     });
     app.state.now += BOOK_SAVE_REMINDER_INTERVAL_MS;
