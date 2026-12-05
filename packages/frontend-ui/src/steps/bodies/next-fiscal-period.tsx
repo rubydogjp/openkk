@@ -41,6 +41,9 @@ import {
   StepUnavailableNotice,
 } from "../step-ui.js";
 import { isDayBefore, reversalCandidateLabel } from "./opening-bs-carryover.js";
+import { useUnsavedPageInput } from "../../shared/leave-guard.js";
+import { useRouter } from "../../routing/routing.js";
+import { AskBeforeLeavingOnBack } from "../../shared/ask-before-leaving-on-back.js";
 
 type CarryOptions = {
   bs: boolean;
@@ -78,6 +81,7 @@ export function NextFiscalPeriodBody({
   onLandOnStepWhenOpened: (fiscalPeriodId: string, stepNo: number) => void;
 }) {
   const config = useOpenkkConfig();
+  const router = useRouter();
   const nextPeriodFooter = useOpenkkCallout("stepNextFiscalPeriodFooter");
   const appState = useOpenkkAppState();
   const bookFiles = useOpenkkBookFiles();
@@ -116,6 +120,20 @@ export function NextFiscalPeriodBody({
   });
   const createError =
     createFailure?.inputs === createInputs ? createFailure.error : null;
+  const hasUnsavedNextInputs =
+    currentFiscalPeriod != null &&
+    currentFiscalPeriod.phase === "post_closing" &&
+    findCreatedNextFiscalPeriod(currentFiscalPeriod, appState.fiscalPeriods) ==
+      null &&
+    createInputs !==
+      JSON.stringify({
+        name: suggested.name,
+        startDate: suggested.startDate,
+        endDate: suggested.endDate,
+        carries: DEFAULT_CARRIES,
+        reversalEntryIds: [],
+      });
+  useUnsavedPageInput(() => hasUnsavedNextInputs);
 
   useEffect(() => {
     if (currentFiscalPeriod == null) return;
@@ -214,6 +232,9 @@ export function NextFiscalPeriodBody({
     if (release == null) return;
     setIsCreating(true);
     try {
+      await new Promise<void>((resolve) => {
+        router.leaveBackStep(resolve);
+      });
       await appState.createNextFiscalPeriod({
         sourceFiscalPeriodId: currentFiscalPeriod.id,
         name,
@@ -271,6 +292,7 @@ export function NextFiscalPeriodBody({
     <>
       <FormStyles />
       <CheckboxStyles />
+      {hasUnsavedNextInputs && !isCreating ? <AskBeforeLeavingOnBack /> : null}
 
       {!canEnterPage ? (
         <StepUnavailableNotice editingPolicy={config.editingPolicy} />

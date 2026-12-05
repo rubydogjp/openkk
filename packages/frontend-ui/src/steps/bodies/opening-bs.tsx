@@ -64,7 +64,11 @@ import {
   StepPrimaryButton,
   StepSecondaryButton,
 } from "../step-ui.js";
-import { useUnsavedPageInput } from "../../shared/leave-guard.js";
+import {
+  DISCARD_PAGE_INPUT_QUESTION,
+  useUnsavedPageInput,
+} from "../../shared/leave-guard.js";
+import { useConfirmDialog } from "../../shared/confirm-dialog.js";
 import {
   earlierFiscalPeriods,
   OpeningBsCarryover,
@@ -81,6 +85,7 @@ export function OpeningBsBody({
   const config = useOpenkkConfig();
   const appState = useOpenkkAppState();
   const assistState = useOpenkkAssist();
+  const { confirm, dialog } = useConfirmDialog();
   const [screenError, setScreenError] = useState<unknown>(null);
   const [isSaving, setIsSaving] = useState(false);
   const saveLock = useRef(new ExclusiveActionLock());
@@ -252,6 +257,7 @@ export function OpeningBsBody({
   return (
     <>
       <FormStyles />
+      {dialog}
       {hasUnsavedAmounts ? <AskBeforeLeavingOnBack /> : null}
 
       <div
@@ -287,11 +293,19 @@ export function OpeningBsBody({
             canCarryOver={canCarryOver}
             onEdit={() => setIsEditingCompleted(true)}
             onCancel={() => {
-              setAmounts(
-                buildOpeningRowAmounts(balanceSheet, openingBalanceLines),
-              );
-              setIsEditingCompleted(false);
-              setScreenError(null);
+              void (async () => {
+                if (
+                  hasUnsavedAmounts &&
+                  !(await confirm(DISCARD_PAGE_INPUT_QUESTION))
+                ) {
+                  return;
+                }
+                setAmounts(
+                  buildOpeningRowAmounts(balanceSheet, openingBalanceLines),
+                );
+                setIsEditingCompleted(false);
+                setScreenError(null);
+              })();
             }}
           />
         ) : null}
