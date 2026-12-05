@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { AppError } from "@rubydogjp/openkk-driver";
@@ -284,7 +285,8 @@ async function dispatch(
   return EXIT_OK;
 }
 
-const EXIT_INTERRUPTED = 130;
+const SIGNALS_THAT_STOP_A_COMMAND = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+const EXIT_CODE_BASE_OF_A_SIGNAL = 128;
 const SQLITE_JOURNAL_SUFFIX = "-journal";
 const filesToRemoveIfInterrupted = new Set<string>();
 
@@ -293,22 +295,26 @@ function removeBookFiles(filePath: string): void {
   fs.rmSync(`${filePath}${SQLITE_JOURNAL_SUFFIX}`, { force: true });
 }
 
-function removeFilesAndExit(): void {
+function removeFilesAndExit(signal: NodeJS.Signals): void {
   for (const filePath of filesToRemoveIfInterrupted) {
     removeBookFiles(filePath);
   }
-  process.exit(EXIT_INTERRUPTED);
+  process.exit(EXIT_CODE_BASE_OF_A_SIGNAL + os.constants.signals[signal]);
 }
 
 function removeIfInterrupted(filePath: string): () => void {
   if (filesToRemoveIfInterrupted.size === 0) {
-    process.once("SIGINT", removeFilesAndExit);
+    for (const signal of SIGNALS_THAT_STOP_A_COMMAND) {
+      process.once(signal, removeFilesAndExit);
+    }
   }
   filesToRemoveIfInterrupted.add(filePath);
   return () => {
     filesToRemoveIfInterrupted.delete(filePath);
     if (filesToRemoveIfInterrupted.size === 0) {
-      process.off("SIGINT", removeFilesAndExit);
+      for (const signal of SIGNALS_THAT_STOP_A_COMMAND) {
+        process.off(signal, removeFilesAndExit);
+      }
     }
   };
 }

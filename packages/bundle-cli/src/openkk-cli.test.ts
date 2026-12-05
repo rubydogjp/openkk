@@ -443,6 +443,66 @@ describe("openkk cli", () => {
     expect(fs.existsSync(path.join(cwd, "2027.openkk"))).toBe(false);
   });
 
+  it.each([
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+    ["SIGHUP", 129],
+  ] as const)(
+    "removes the book file it was making when %s stops it",
+    async (signal, exitCode) => {
+      const { cwd, run } = workspace();
+      const id = await startedPeriod(run);
+      let exitedWith: number | null = null;
+      const exited = vi.spyOn(process, "exit").mockImplementation((code) => {
+        exitedWith = Number(code);
+        throw new Error("exited");
+      });
+      const stoppedBeforePlacing = vi
+        .spyOn(fs, "renameSync")
+        .mockImplementation(() => {
+          process.emit(signal, signal);
+        });
+
+      try {
+        await run("periods", "export", id, "--out", "2026.openkk");
+      } finally {
+        stoppedBeforePlacing.mockRestore();
+        exited.mockRestore();
+      }
+
+      expect(exitedWith).toBe(exitCode);
+      expect(
+        fs.readdirSync(cwd).filter((name) => name.startsWith("2026.openkk")),
+      ).toEqual([]);
+    },
+  );
+
+  it("leaves no empty file at the name when making a new book file fails", async () => {
+    const { cwd, run } = workspace();
+    const exec = DatabaseSync.prototype.exec;
+    const diskFull = vi
+      .spyOn(DatabaseSync.prototype, "exec")
+      .mockImplementation(function (this: DatabaseSync, sql: string) {
+        if (sql === "COMMIT") {
+          throw Object.assign(new Error("database or disk is full"), {
+            errcode: 13,
+          });
+        }
+        return exec.call(this, sql);
+      });
+
+    let failed;
+    try {
+      failed = await run("init");
+    } finally {
+      diskFull.mockRestore();
+    }
+
+    expect(failed.code).toBe(1);
+    expect(fs.readdirSync(cwd)).toEqual([]);
+    expect((await run("init")).code).toBe(0);
+  });
+
   it("puts a new book file at its name only when it is whole, and leaves no working file", async () => {
     const { cwd, run } = workspace();
     const id = await startedPeriod(run);

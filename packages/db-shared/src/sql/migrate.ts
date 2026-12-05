@@ -1,6 +1,6 @@
 import { BookFileFormatError } from "./book-file-checks.js";
 import { SCHEMA_MIGRATIONS, SCHEMA_VERSION } from "./schema.js";
-import { transactionRollbackError } from "./transaction.js";
+import { errorOfAFailedRollback } from "./transaction.js";
 
 export type MigrationDb = {
   selectValue(sql: string): unknown;
@@ -67,7 +67,7 @@ function applyMigrations(
       try {
         db.exec("ROLLBACK");
       } catch (rollbackError) {
-        cause = transactionRollbackError(error, rollbackError);
+        cause = errorOfAFailedRollback(error, rollbackError);
       }
       throw new Error(
         `migration to version ${migration.version} failed: ${

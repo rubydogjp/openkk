@@ -141,7 +141,14 @@ export async function runCliCommand(
   );
   if (invocation.command === INIT_COMMAND) {
     const existed = files.exists(bookPath);
-    (await books.open(bookPath, "create")).close();
+    try {
+      (await books.open(bookPath, "create")).close();
+    } catch (error) {
+      if (!existed && files.exists(bookPath) && files.size(bookPath) === 0) {
+        files.removeBook(bookPath);
+      }
+      throw error;
+    }
     output.line(
       existed
         ? `帳簿ファイルは作成済みです: ${bookPath}`
