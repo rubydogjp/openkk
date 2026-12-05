@@ -302,8 +302,23 @@ function removeFilesAndExit(signal: NodeJS.Signals): void {
   process.exit(EXIT_CODE_BASE_OF_A_SIGNAL + os.constants.signals[signal]);
 }
 
+let listeningForSignals = false;
+
+function stopListeningForSignalsOnceTheyArrived(): void {
+  setImmediate(() => {
+    setImmediate(() => {
+      if (filesToRemoveIfInterrupted.size > 0 || !listeningForSignals) return;
+      listeningForSignals = false;
+      for (const signal of SIGNALS_THAT_STOP_A_COMMAND) {
+        process.off(signal, removeFilesAndExit);
+      }
+    });
+  });
+}
+
 function removeIfInterrupted(filePath: string): () => void {
-  if (filesToRemoveIfInterrupted.size === 0) {
+  if (!listeningForSignals) {
+    listeningForSignals = true;
     for (const signal of SIGNALS_THAT_STOP_A_COMMAND) {
       process.once(signal, removeFilesAndExit);
     }
@@ -312,9 +327,7 @@ function removeIfInterrupted(filePath: string): () => void {
   return () => {
     filesToRemoveIfInterrupted.delete(filePath);
     if (filesToRemoveIfInterrupted.size === 0) {
-      for (const signal of SIGNALS_THAT_STOP_A_COMMAND) {
-        process.off(signal, removeFilesAndExit);
-      }
+      stopListeningForSignalsOnceTheyArrived();
     }
   };
 }
