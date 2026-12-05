@@ -666,6 +666,36 @@ describe("openPeriodBooks storage", () => {
     expect(await books.adapter.db.fiscalPeriods.getAll(USER)).toEqual([]);
   });
 
+  it("does not take in an archive on the dates of a period in a book it cannot read", async () => {
+    const hidden = changedBookBytes(
+      await seededBookBytes(seedOf(seedPeriod("fp-hidden", period2026, USER))),
+      [
+        `UPDATE openkk_meta SET value = '${SCHEMA_VERSION + 1}' WHERE key = 'schema_version'`,
+      ],
+    );
+    const books = await openTestBooks(
+      createMemoryBookStore(new Map([["a.openkk", hidden]])),
+    );
+
+    await expect(
+      books.adapter.db.fiscalPeriods.importArchived(USER, {
+        fiscalPeriod: {
+          name: "2026年度",
+          startDate: "2026-04-01",
+          endDate: "2027-03-31",
+          phase: "pre_opening",
+          openingBalancesCompleted: false,
+          documentsReceivedCompleted: false,
+          masterSetId: "jp-2026",
+          opening: { balanceLines: [], journals: [] },
+        },
+        entries: [],
+        fixedAssets: [],
+      }),
+    ).rejects.toThrow("overlaps active fiscal period fp-hidden");
+    expect(await books.adapter.db.fiscalPeriods.getAll(USER)).toEqual([]);
+  });
+
   it("keeps only the first of two books that hold the same period", async () => {
     const bytes = await seededBookBytes(
       seedOf(seedPeriod("fp-same", period2026, USER)),

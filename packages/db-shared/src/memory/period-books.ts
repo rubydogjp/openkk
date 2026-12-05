@@ -414,17 +414,6 @@ export async function openPeriodBooks(
     );
   }
 
-  async function assertNoOverlapInOtherBooks(
-    userId: string,
-    range: DateRange,
-    exceptBook: Book | null,
-  ): Promise<void> {
-    assertNoOverlappingActiveFiscalPeriod(
-      range,
-      await periodsOfUser(userId, exceptBook),
-    );
-  }
-
   async function assertNoOverlapInOtherBooksOrUnreadableOnes(
     userId: string,
     range: DateRange,
@@ -862,7 +851,11 @@ export async function openPeriodBooks(
           applyCarryoverFromArchive: (id, input) =>
             dbOfPeriod(id).fiscalPeriods.applyCarryoverFromArchive(id, input),
           async importArchived(userId, input) {
-            await assertNoOverlapInOtherBooks(userId, input.fiscalPeriod, null);
+            await assertNoOverlapInOtherBooksOrUnreadableOnes(
+              userId,
+              input.fiscalPeriod,
+              null,
+            );
             return createBook((bookDb) =>
               bookDb.fiscalPeriods.importArchived(userId, input),
             );
