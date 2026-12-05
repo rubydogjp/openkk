@@ -686,6 +686,64 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
     );
   }),
 
+  contractCase(
+    "refuses new dates or a next period that would overlap another period, and new dates that leave an entry outside",
+    async (backend) => {
+      const master = await loadLatestJournalMaster(backend);
+      const source = await closedPeriod(backend, PERIOD_2026, null);
+      const next = await backend.fiscalPeriods.create(PERIOD_2027);
+      await backend.entries.applyChanges(next.id, {
+        updates: [],
+        creates: [
+          pairEntry(master, {
+            date: "2027-10-15",
+            description: "開始前に足した売上",
+            debit: CASH,
+            credit: SALES,
+            amount: 100,
+            localId: null,
+          }),
+        ],
+        removeIds: [],
+      });
+
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.fiscalPeriods.patch(next.id, {
+          startDate: "2026-12-01",
+          endDate: "2027-11-30",
+        }),
+        "new dates overlapping another active period are refused",
+      );
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.fiscalPeriods.patch(next.id, { endDate: "2027-09-30" }),
+        "new dates that leave an entry outside the period are refused",
+      );
+      const kept = await storedPeriod(backend, next.id);
+      check(
+        kept.startDate === PERIOD_2027.startDate &&
+          kept.endDate === PERIOD_2027.endDate,
+        "the refused dates leave the period as it was",
+      );
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.fiscalPeriods.createNext({
+          sourceFiscalPeriodId: source.id,
+          ...PERIOD_2027,
+          carryBalances: true,
+          reversalEntryIds: [],
+          carryFixedAssets: false,
+        }),
+        "a next period overlapping an active period is refused",
+      );
+      check(
+        (await backend.fiscalPeriods.getAll()).length === 2,
+        "the refused next period is not made",
+      );
+    },
+  ),
+
   contractCase("answers 404 for a missing fiscal period", async (backend) => {
     await checkRejectedWith(
       HTTP_NOT_FOUND,
@@ -1208,9 +1266,39 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
           `a sale on ${disposalDate}, outside the period, is refused`,
         );
       }
+      const carried = await backend.fixedAssets.create(period.id, {
+        name: "前の年に買ったノートパソコン",
+        acquisitionDate: "2025-06-01",
+        acquisitionCost: 240_000,
+        usefulLife: 4,
+        depreciationMethod: "straight_line",
+        openingBookValue: 200_000,
+        businessRate: 1,
+        bookAccountId: accountId(master, EQUIPMENT),
+      });
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.fixedAssets.patch(period.id, carried.id, {
+          status: "disposed",
+          disposalDate: "2025-12-31",
+        }),
+        "a disposal before the period start of an asset bought before it is refused",
+      );
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.fixedAssets.patch(period.id, carried.id, {
+          status: "sold",
+          disposalDate: "2025-12-31",
+          disposalPrice: 100_000,
+          disposalProceedsTo: "bank",
+        }),
+        "a sale before the period start of an asset bought before it is refused",
+      );
       check(
-        (await backend.fixedAssets.getAll(period.id))[0]?.status === "active",
-        "the refused disposals leave the fixed asset in use",
+        (await backend.fixedAssets.getAll(period.id)).every(
+          (asset) => asset.status === "active",
+        ),
+        "the refused disposals leave the fixed assets in use",
       );
     },
   ),
