@@ -65,7 +65,7 @@ openkk init
 openkk periods list
 openkk periods show <期間id>
 openkk periods create --name <名称> --start <YYYY-MM-DD> --end <YYYY-MM-DD>
-openkk periods update <期間id> [--name <名称>] [--start <YYYY-MM-DD>] [--end <YYYY-MM-DD>] [--yes] # 開始する前の期間だけ。画面の手順 1 と同じ確かめ (1 年以内・重なり・期首の残高か期首より前に取得した固定資産がある期間は開始日を変えない)。新しい日付で期間外になる再振替は直すと破棄されるので、そのときは件数を出して --yes を求める
+openkk periods update <期間id> [--name <名称>] [--start <YYYY-MM-DD>] [--end <YYYY-MM-DD>] [--yes] # 開始する前の期間だけ。画面の手順 1 と同じ確かめ (1 年以内・重なり・期首の残高か期首より前に取得した固定資産がある期間は開始日を変えない。期首の残高だけなら、opening set <期間id> --yes で空にしてから変えられると出す。この確かめは再振替の件数より先)。新しい日付で期間外になる再振替は直すと破棄されるので、そのときは件数を出して --yes を求める
 openkk periods delete <期間id> --yes                # 期間を消す (戻せない)。--yes がなければ消すものを出して断る
 openkk periods start <期間id>                        # 開始する前の期間だけ。開始すると名前と日付は変えられない
 openkk periods receive <期間id>                      # 本締めのあとだけ

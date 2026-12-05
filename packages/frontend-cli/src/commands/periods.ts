@@ -6,6 +6,8 @@ import {
   LEGACY_PURGED_PERIOD_LABEL,
   carryOverFromBackend,
   countDatedOutside,
+  holdsTheOpeningOfItsStart,
+  START_DATE_HELD_BY_OPENING_NOTICE,
   validateFiscalPeriodDates,
 } from "@rubydogjp/openkk-driver";
 import type { FiscalPeriodApiRecord } from "@rubydogjp/openkk-driver";
@@ -90,6 +92,16 @@ export async function runPeriodsCommand(
       const startDate = options.start ?? period.startDate;
       const endDate = options.end ?? period.endDate;
       assertFiscalPeriodInput(name, startDate, endDate, period);
+      if (startDate !== period.startDate) {
+        const fixedAssets = await backend.fixedAssets.getAll(period.id);
+        if (holdsTheOpeningOfItsStart(period.opening, fixedAssets)) {
+          throw cliRefusal(
+            fixedAssets.some((asset) => asset.openingBookValue !== null)
+              ? START_DATE_HELD_BY_OPENING_NOTICE
+              : `期首の残高があるため、開始日は変えられません (今の開始日の時点の値です)。終了日は変えられます。別の開始日にするときは、opening set ${period.id} --yes で期首のBSを空にしてから開始日を変え、新しい開始日の時点の残高を入れ直してください。`,
+          );
+        }
+      }
       const reversalsOutside = countDatedOutside(period.opening.journals, {
         startDate,
         endDate,

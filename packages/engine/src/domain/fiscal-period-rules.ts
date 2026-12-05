@@ -258,7 +258,7 @@ export function assertFiscalPeriodHoldsItsRecords(
 }
 
 export const FISCAL_PERIOD_START_HELD_BY_OPENING_MESSAGE =
-  "期首の残高や、期首より前に取得した固定資産があるため、開始日は変えられません (どれも今の開始日の時点の値です)。終了日は変えられます。別の開始日にするときは、この期間を削除して作り直してください。";
+  "期首の残高や、期首より前に取得した固定資産があるため、開始日は変えられません (どれも今の開始日の時点の値です)。終了日は変えられます。別の開始日にするときは、期首の残高と期首より前に取得した固定資産を消してから変えるか、この期間を削除して作り直してください。";
 
 export function assertFiscalPeriodStartKeepsItsOpening(
   current: {

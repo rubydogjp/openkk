@@ -2296,7 +2296,6 @@ describe("openkk cli", () => {
       next.id,
       "--start",
       "2027-01-02",
-      "--yes",
     );
     const renamed = await run("periods", "update", next.id, "--name", "翌年");
     const movedEnd = await run(
@@ -2310,12 +2309,25 @@ describe("openkk cli", () => {
     expect(next.opening.journals).toHaveLength(1);
     expect(later.code).toBe(1);
     expect(later.stderr).toContain(
-      "期首の残高や、期首より前に取得した固定資産があるため、開始日は変えられません",
+      `期首の残高があるため、開始日は変えられません (今の開始日の時点の値です)。終了日は変えられます。別の開始日にするときは、opening set ${next.id} --yes で期首のBSを空にしてから開始日を変え、新しい開始日の時点の残高を入れ直してください。`,
     );
+    expect(later.stderr).not.toContain("再振替");
     expect(renamed.code).toBe(0);
     expect(movedEnd.code).toBe(0);
     expect(movedEnd.stdout).toContain("2027-01-01..2027-11-30");
     expect(await reversalsOf()).toBe(1);
+
+    await run("opening", "set", next.id, "--yes");
+    const movedAfterEmptying = await run(
+      "periods",
+      "update",
+      next.id,
+      "--start",
+      "2027-01-02",
+      "--yes",
+    );
+    expect(movedAfterEmptying.code).toBe(0);
+    expect(movedAfterEmptying.stdout).toContain("2027-01-02..2027-11-30");
   });
 
   it("keeps the start of a period carried into another file, so it cannot reach back into the period it came from", async () => {
@@ -2348,7 +2360,7 @@ describe("openkk cli", () => {
 
     expect(earlier.code).toBe(1);
     expect(earlier.stderr).toContain(
-      "期首の残高や、期首より前に取得した固定資産があるため、開始日は変えられません",
+      "期首の残高があるため、開始日は変えられません",
     );
     expect(await periodsOfTheNextFile()).toMatchObject([
       { id: nextId, startDate: "2027-01-01", endDate: "2027-12-31" },
