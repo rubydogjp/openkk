@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -259,17 +260,33 @@ function openDatabase(
   return database;
 }
 
-function takeBackAWriteThatStoppedHalfway(path: string): void {
+function takeBackAWriteThatStoppedHalfway(givenPath: string): void {
+  if (!existsSync(givenPath)) return;
+  const path = realpathSync(givenPath);
   const journalPath = `${path}${SQLITE_JOURNAL_SUFFIX}`;
-  if (!existsSync(path) || !existsSync(journalPath)) return;
+  if (!existsSync(journalPath)) return;
   if (statSync(path).size === 0) {
     rmSync(journalPath, { force: true });
     return;
   }
+  const sqliteWouldTakeBackAWrite = sqliteSeesAWriteToTakeBack(path);
   if (
-    sqliteSeesAWriteToTakeBack(path) &&
+    sqliteWouldTakeBackAWrite &&
+    takingBackWouldOnlyEmptyTheFile(journalPath)
+  ) {
+    if (!aCopyHoldsASoundBook(path, null, false)) {
+      throw engineConflictError(
+        `the journal of a stopped first write would empty a file that alone holds no sound book: ${journalPath}`,
+        `同じフォルダに「${basename(journalPath)}」が残っています。空のファイルに帳簿を作り始めた書き込みが途中で止まった記録で、取り消すと帳簿ファイルが空になります。帳簿ファイルだけでは帳簿として読めないので、どちらにも手を付けていません。作り始めたばかりの帳簿なら、2 つとも消してから作り直してください: ${path}`,
+      );
+    }
+    rmSync(journalPath, { force: true });
+    return;
+  }
+  if (
+    sqliteWouldTakeBackAWrite &&
     (!theJournalWasWrittenForThisFile(path, journalPath) ||
-      !takingBackOnACopyLeavesASoundBook(path, journalPath))
+      !aCopyHoldsASoundBook(path, journalPath, true))
   ) {
     throw engineConflictError(
       `the journal of a stopped write does not belong to this book: ${journalPath}`,
@@ -306,6 +323,7 @@ const JOURNAL_MAGIC = Buffer.from([
   0xd9, 0xd5, 0x05, 0xf9, 0x20, 0xa1, 0x63, 0xd7,
 ]);
 const JOURNAL_RECORD_COUNT_OFFSET = 8;
+const JOURNAL_ORIGINAL_PAGE_COUNT_OFFSET = 16;
 const JOURNAL_SECTOR_SIZE_OFFSET = 20;
 const JOURNAL_PAGE_SIZE_OFFSET = 24;
 const JOURNAL_RECORDS_TO_THE_END = 0xffffffff;
@@ -338,13 +356,28 @@ function theJournalWasWrittenForThisFile(
   );
 }
 
-function changeCounterInTheJournal(journal: Buffer): number | null {
-  if (
-    journal.length < JOURNAL_PAGE_SIZE_OFFSET + 4 ||
-    !journal.subarray(0, JOURNAL_MAGIC.length).equals(JOURNAL_MAGIC)
-  ) {
-    return null;
+function holdsAJournalHeader(journal: Buffer): boolean {
+  return (
+    journal.length >= JOURNAL_PAGE_SIZE_OFFSET + 4 &&
+    journal.subarray(0, JOURNAL_MAGIC.length).equals(JOURNAL_MAGIC)
+  );
+}
+
+function takingBackWouldOnlyEmptyTheFile(journalPath: string): boolean {
+  let journal: Buffer;
+  try {
+    journal = readFileSync(journalPath);
+  } catch {
+    return false;
   }
+  return (
+    holdsAJournalHeader(journal) &&
+    journal.readUInt32BE(JOURNAL_ORIGINAL_PAGE_COUNT_OFFSET) === 0
+  );
+}
+
+function changeCounterInTheJournal(journal: Buffer): number | null {
+  if (!holdsAJournalHeader(journal)) return null;
   const recordCount = journal.readUInt32BE(JOURNAL_RECORD_COUNT_OFFSET);
   const sectorSize = journal.readUInt32BE(JOURNAL_SECTOR_SIZE_OFFSET);
   const pageSize = journal.readUInt32BE(JOURNAL_PAGE_SIZE_OFFSET);
@@ -367,25 +400,28 @@ function changeCounterInTheJournal(journal: Buffer): number | null {
   return null;
 }
 
-function takingBackOnACopyLeavesASoundBook(
+function aCopyHoldsASoundBook(
   path: string,
-  journalPath: string,
+  journalPath: string | null,
+  answerWhenNoCopyCanBeMade: boolean,
 ): boolean {
   let folder: string;
   try {
     folder = mkdtempSync(join(tmpdir(), STOPPED_WRITE_COPY_FOLDER_PREFIX));
   } catch {
-    return true;
+    return answerWhenNoCopyCanBeMade;
   }
   try {
     const copyPath = join(folder, basename(path));
     try {
       copyFileSync(path, copyPath);
-      copyFileSync(journalPath, `${copyPath}${SQLITE_JOURNAL_SUFFIX}`);
       chmodSync(copyPath, WRITABLE_COPY_MODE);
-      chmodSync(`${copyPath}${SQLITE_JOURNAL_SUFFIX}`, WRITABLE_COPY_MODE);
+      if (journalPath != null) {
+        copyFileSync(journalPath, `${copyPath}${SQLITE_JOURNAL_SUFFIX}`);
+        chmodSync(`${copyPath}${SQLITE_JOURNAL_SUFFIX}`, WRITABLE_COPY_MODE);
+      }
     } catch {
-      return true;
+      return answerWhenNoCopyCanBeMade;
     }
     let copy: DatabaseSync | null = null;
     try {

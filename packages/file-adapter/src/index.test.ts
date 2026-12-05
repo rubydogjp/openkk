@@ -689,3 +689,126 @@ describe("openBookFileToRead", () => {
     expect(fs.readFileSync(dbPath).byteLength).toBe(0);
   });
 });
+
+describe("a journal left by the first write of a new book", () => {
+  const JOURNAL_ORIGINAL_PAGE_COUNT_OFFSET = 16;
+  const USER = "openkk-original-user";
+
+  async function stopTheFirstWriteOfANewBook(name: string): Promise<string> {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "openkk-first-"));
+    tempDirs.push(folder);
+    const bookPath = path.join(folder, name);
+    const exec = DatabaseSync.prototype.exec;
+    const commitInAReadOnlyFolder = vi
+      .spyOn(DatabaseSync.prototype, "exec")
+      .mockImplementation(function (this: DatabaseSync, sql: string) {
+        if (sql === "COMMIT") fs.chmodSync(folder, 0o555);
+        return exec.call(this, sql);
+      });
+    try {
+      await expect(openBookFile(bookPath, null)).rejects.toThrow();
+    } finally {
+      commitInAReadOnlyFolder.mockRestore();
+      fs.chmodSync(folder, 0o755);
+    }
+    return bookPath;
+  }
+
+  async function bookWithAPeriod(bookPath: string): Promise<void> {
+    const book = await openBookFile(bookPath, null);
+    await book.db.fiscalPeriods.create(USER, {
+      name: "2026年分",
+      startDate: "2026-01-01",
+      endDate: "2026-12-31",
+    });
+    book.close();
+  }
+
+  it("is left with no page to put back, only the size the file had before: none", async () => {
+    const bookPath = await stopTheFirstWriteOfANewBook("book.openkk");
+    const journal = fs.readFileSync(`${bookPath}-journal`);
+
+    expect(fs.statSync(bookPath).size).toBeGreaterThan(0);
+    expect(journal.readUInt32BE(JOURNAL_ORIGINAL_PAGE_COUNT_OFFSET)).toBe(0);
+  });
+
+  it.each([
+    ["openBookFile", (bookPath: string) => openBookFile(bookPath, null)],
+    ["openBookFileToWrite", openBookFileToWrite],
+    ["openBookFileToRead", openBookFileToRead],
+  ])(
+    "lets %s open the book whose first write stopped before the journal was removed, without emptying it",
+    async (_, openStopped) => {
+      const bookPath = await stopTheFirstWriteOfANewBook("book.openkk");
+
+      const book = await openStopped(bookPath);
+      const periods = await book.db.fiscalPeriods.getAll(USER);
+      book.close();
+
+      expect(periods).toEqual([]);
+      expect(fs.existsSync(`${bookPath}-journal`)).toBe(false);
+      expect(fs.statSync(bookPath).size).toBeGreaterThan(0);
+    },
+  );
+
+  it.each([
+    ["openBookFileToWrite", openBookFileToWrite],
+    ["openBookFileToRead", openBookFileToRead],
+  ])(
+    "lets %s keep every period of a book put in the place of one whose first write stopped",
+    async (_, openReplaced) => {
+      const stoppedPath = await stopTheFirstWriteOfANewBook("stopped.openkk");
+      const bookPath = path.join(path.dirname(stoppedPath), "book.openkk");
+      await bookWithAPeriod(bookPath);
+      fs.copyFileSync(`${stoppedPath}-journal`, `${bookPath}-journal`);
+      const bytesBefore = fs.readFileSync(bookPath);
+
+      const book = await openReplaced(bookPath);
+      const periods = await book.db.fiscalPeriods.getAll(USER);
+      book.close();
+
+      expect(periods.map((period) => period.name)).toEqual(["2026年分"]);
+      expect(fs.readFileSync(bookPath).equals(bytesBefore)).toBe(true);
+    },
+  );
+
+  it("refuses and changes neither file when the file alone is not a sound book", async () => {
+    const bookPath = await stopTheFirstWriteOfANewBook("book.openkk");
+    fs.truncateSync(bookPath, 2 * 4096);
+    const bookBefore = fs.readFileSync(bookPath);
+    const journalBefore = fs.readFileSync(`${bookPath}-journal`);
+
+    await expect(openBookFileToWrite(bookPath)).rejects.toMatchObject({
+      messageForUser: expect.stringContaining("2 つとも消してから作り直して"),
+    });
+    await expect(openBookFile(bookPath, null)).rejects.toMatchObject({
+      messageForUser: expect.stringContaining("2 つとも消してから作り直して"),
+    });
+
+    expect(fs.readFileSync(bookPath).equals(bookBefore)).toBe(true);
+    expect(fs.readFileSync(`${bookPath}-journal`).equals(journalBefore)).toBe(
+      true,
+    );
+  });
+
+  it("is looked for beside the file a symbolic link points to, where SQLite looks for it", async () => {
+    const stoppedPath = await stopTheFirstWriteOfANewBook("stopped.openkk");
+    const folder = path.dirname(stoppedPath);
+    fs.mkdirSync(path.join(folder, "real"));
+    fs.mkdirSync(path.join(folder, "link"));
+    const realPath = path.join(folder, "real", "book.openkk");
+    await bookWithAPeriod(realPath);
+    fs.copyFileSync(`${stoppedPath}-journal`, `${realPath}-journal`);
+    const linkPath = path.join(folder, "link", "book.openkk");
+    fs.symlinkSync(realPath, linkPath);
+    const bytesBefore = fs.readFileSync(realPath);
+
+    const book = await openBookFileToWrite(linkPath);
+    const periods = await book.db.fiscalPeriods.getAll(USER);
+    book.close();
+
+    expect(periods.map((period) => period.name)).toEqual(["2026年分"]);
+    expect(fs.readFileSync(realPath).equals(bytesBefore)).toBe(true);
+    expect(fs.existsSync(`${realPath}-journal`)).toBe(false);
+  });
+});
