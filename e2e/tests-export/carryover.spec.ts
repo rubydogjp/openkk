@@ -7,7 +7,6 @@ import {
   expectStep,
   gotoInApp,
   openFixedAssets,
-  pickDateMonthsAway,
   reloadInApp,
   removeTempFiles,
   startApp,
@@ -173,7 +172,7 @@ test("opens a next period at its opening BS even when it is on the same step as 
   await expectStep(page, "次の期間へ");
 });
 
-test("starts a period whose start was moved past its carried reversal, saying first that the reversal outside is dropped", async ({
+test("keeps the start of a period carried with a reversal, and starts it without a word of dropping the reversal", async ({
   page,
 }) => {
   await gotoInApp(page, "/fiscal-periods");
@@ -185,16 +184,17 @@ test("starts a period whose start was moved past its carried reversal, saying fi
   await page.getByRole("button", { name: /^2027年分 / }).click();
   await expectStep(page, "期間を開始");
   const confirmation = page.getByRole("alertdialog", { name: "期間の開始" });
-  const droppedNotice =
-    "期間外のデータ (再振替 1 件) は破棄されます。引き継いだデータに注意してください。";
 
+  await expect(
+    page.getByText(
+      "期首の残高や、期首より前に取得した固定資産があるため、開始日は変えられません",
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^開始日 / })).toHaveCount(0);
   await page.getByRole("button", { name: "開始する" }).click();
   await expect(confirmation).toBeVisible();
-  await expect(confirmation).not.toContainText(droppedNotice);
-  await confirmation.getByRole("button", { name: "キャンセル" }).click();
-  await pickDateMonthsAway(page, "開始日", 3, "4月1日");
-  await page.getByRole("button", { name: "開始する" }).click();
-  await expect(confirmation).toContainText(droppedNotice);
+  await expect(confirmation).not.toContainText("期間外のデータ");
   await confirmation.getByRole("button", { name: "開始する" }).click();
 
   await expectStep(page, "期首のBSを入力");
