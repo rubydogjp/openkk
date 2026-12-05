@@ -416,6 +416,33 @@ describe("openkk cli", () => {
     );
   });
 
+  it("tells that the next period's file is made only once the file is at its name", async () => {
+    const { cwd, run } = workspace();
+    const id = await startedPeriod(run);
+    const renameRefused = vi.spyOn(fs, "renameSync").mockImplementation(() => {
+      throw Object.assign(new Error("EACCES: permission denied, rename"), {
+        code: "EACCES",
+      });
+    });
+
+    let results;
+    try {
+      results = [
+        await run("periods", "next", id, "--out", "2027.openkk"),
+        await run("periods", "next", id, "--out", "2027.openkk", "--json"),
+      ];
+    } finally {
+      renameRefused.mockRestore();
+    }
+
+    for (const result of results) {
+      expect(result.code).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toMatch(/^エラー: /);
+    }
+    expect(fs.existsSync(path.join(cwd, "2027.openkk"))).toBe(false);
+  });
+
   it("puts a new book file at its name only when it is whole, and leaves no working file", async () => {
     const { cwd, run } = workspace();
     const id = await startedPeriod(run);

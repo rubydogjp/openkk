@@ -163,14 +163,14 @@ export async function runPeriodsCommand(
       const reversalCandidates = await countReversalCandidates(backend, source);
       if (options.out != null) {
         const bookPath = input.files.resolve(options.out);
-        await writeNewBook(input, bookPath, async (book) => {
+        const carriedOver = isReadyForCarryover(source);
+        const period = await writeNewBook(input, bookPath, async (book) => {
           const created = await book.backend.fiscalPeriods.create({
             name,
             startDate,
             endDate,
           });
-          const carriedOver = isReadyForCarryover(source);
-          const period = carriedOver
+          return carriedOver
             ? await carryOverFromBackend(
                 backend,
                 source,
@@ -179,25 +179,25 @@ export async function runPeriodsCommand(
                 input.today(),
               )
             : created;
-          if (options.json) {
-            output.json({
-              file: bookPath,
-              fiscalPeriod: period,
-              carriedOver,
-              reversalCandidates,
-            });
-            return;
-          }
-          output.line(
-            `次の期間のファイルを作りました: ${bookPath}  ${formatPeriodRow(period)}`,
-          );
-          if (carriedOver) tellReversalCandidates(output, reversalCandidates);
-          output.line(
-            carriedOver
-              ? "期首のBSと固定資産を引き継ぎました"
-              : `${source.name} はまだ本締めと書類の受け取りを終えていないので、引き継いでいません。終えたら openkk --file ${shellQuoted(bookPath)}${input.userOption == null ? "" : ` --user ${shellQuoted(input.userOption)}`} opening carry ${period.id} --from ${shellQuoted(input.bookPath)} --from-period ${source.id} で引き継げます。`,
-          );
         });
+        if (options.json) {
+          output.json({
+            file: bookPath,
+            fiscalPeriod: period,
+            carriedOver,
+            reversalCandidates,
+          });
+          return;
+        }
+        output.line(
+          `次の期間のファイルを作りました: ${bookPath}  ${formatPeriodRow(period)}`,
+        );
+        if (carriedOver) tellReversalCandidates(output, reversalCandidates);
+        output.line(
+          carriedOver
+            ? "期首のBSと固定資産を引き継ぎました"
+            : `${source.name} はまだ本締めと書類の受け取りを終えていないので、引き継いでいません。終えたら openkk --file ${shellQuoted(bookPath)}${input.userOption == null ? "" : ` --user ${shellQuoted(input.userOption)}`} opening carry ${period.id} --from ${shellQuoted(input.bookPath)} --from-period ${source.id} で引き継げます。`,
+        );
         return;
       }
       const created = await backend.fiscalPeriods.createNext({
