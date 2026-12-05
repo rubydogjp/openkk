@@ -133,7 +133,7 @@ export function NextFiscalPeriodBody({
         carries: DEFAULT_CARRIES,
         reversalEntryIds: [],
       });
-  useUnsavedPageInput(() => hasUnsavedNextInputs);
+  useUnsavedPageInput(() => hasUnsavedNextInputs && !isCreating);
 
   useEffect(() => {
     if (currentFiscalPeriod == null) return;

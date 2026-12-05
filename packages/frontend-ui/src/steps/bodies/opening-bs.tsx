@@ -69,6 +69,7 @@ import {
   useUnsavedPageInput,
 } from "../../shared/leave-guard.js";
 import { useConfirmDialog } from "../../shared/confirm-dialog.js";
+import { useMountedRef } from "../../shared/mounted-ref.js";
 import {
   earlierFiscalPeriods,
   OpeningBsCarryover,
@@ -86,6 +87,7 @@ export function OpeningBsBody({
   const appState = useOpenkkAppState();
   const assistState = useOpenkkAssist();
   const { confirm, dialog } = useConfirmDialog();
+  const mounted = useMountedRef();
   const [screenError, setScreenError] = useState<unknown>(null);
   const [isSaving, setIsSaving] = useState(false);
   const saveLock = useRef(new ExclusiveActionLock());
@@ -177,7 +179,9 @@ export function OpeningBsBody({
   useEffect(() => {
     savedJustNow.current = false;
   }, [savedOpeningBalances]);
-  useUnsavedPageInput(() => hasUnsavedAmounts && !savedJustNow.current);
+  useUnsavedPageInput(
+    () => hasUnsavedAmounts && !savedJustNow.current && !isSaving,
+  );
 
   if (currentFiscalPeriod == null) {
     return (
@@ -238,7 +242,7 @@ export function OpeningBsBody({
       setScreenError(null);
       setIsEditingCompleted(false);
       savedJustNow.current = true;
-      onSwitchToStep(3);
+      if (mounted.current) onSwitchToStep(3);
     } catch (error) {
       setScreenError(
         AppError.from(error, {

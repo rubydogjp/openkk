@@ -95,7 +95,7 @@ export function FiscalPeriodSettingsBody({
     (name !== currentFiscalPeriod.name ||
       startDate !== currentFiscalPeriod.startDate ||
       endDate !== currentFiscalPeriod.endDate);
-  useUnsavedPageInput(() => hasUnsavedSettings);
+  useUnsavedPageInput(() => hasUnsavedSettings && !isStarting);
 
   const dateValidation = useMemo(
     () =>
@@ -177,7 +177,7 @@ export function FiscalPeriodSettingsBody({
         { name, startDate, endDate },
       );
       if (!updated) return;
-      onStayOnShownStep(true);
+      if (mounted.current) onStayOnShownStep(true);
       await appState.startFiscalPeriod(currentFiscalPeriod.id);
       setScreenError(null);
       router.leaveBackStep(() => {

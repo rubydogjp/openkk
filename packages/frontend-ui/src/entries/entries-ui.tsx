@@ -192,6 +192,7 @@ export function EntriesScreen(props: {
   activeRecordId: string | null;
   lockedMessage: PeriodLockMessage | null;
   tableRef: RefObject<HTMLDivElement | null>;
+  loading: boolean;
 }) {
   if (props.lockedMessage != null) {
     return (
@@ -271,6 +272,7 @@ export function EntriesScreen(props: {
             activeRecordId={isReadOnly ? null : props.activeRecordId}
             fillHeight
             headerTone={null}
+            loading={props.loading}
           />
         </div>
       </div>

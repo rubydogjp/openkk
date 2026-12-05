@@ -206,6 +206,12 @@ export function EntriesPage() {
           loadFailed: entriesState.loadError != null,
           loaded: entriesState.isFiscalPeriodLoaded(fiscalPeriodId),
         });
+  const recordsLoading =
+    fiscalPeriodId != null &&
+    entriesState.loadError == null &&
+    assistState.loadError == null &&
+    (!entriesState.isFiscalPeriodLoaded(fiscalPeriodId) ||
+      !assistState.areFixedAssetsLoaded(fiscalPeriodId));
   const currentFiscalPeriodPhase = currentFiscalPeriod?.phase ?? null;
   const currentMasterSetId = currentFiscalPeriod?.masterSetId ?? null;
   const virtualRows = useMemo(
@@ -583,6 +589,7 @@ export function EntriesPage() {
           tableRef={entriesTableRef}
           monthLabel={`${displayedMonth.year}年${displayedMonth.month}月`}
           rows={tableRows}
+          loading={recordsLoading}
           canGoPrevious={canGoPrevious}
           canGoNext={canGoNext}
           onPrevious={() => navigateWithMonth(shiftMonth(displayedMonth, -1))}
