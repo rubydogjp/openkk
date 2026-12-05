@@ -21,7 +21,7 @@ export function AskBeforeLeavingOnBack() {
         if (confirmed) router.leaveBackStep(() => router.back());
       });
     },
-    () => true,
+    () => false,
   );
   return <>{dialog}</>;
 }

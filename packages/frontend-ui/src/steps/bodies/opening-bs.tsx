@@ -70,6 +70,7 @@ import {
 } from "../../shared/leave-guard.js";
 import { useConfirmDialog } from "../../shared/confirm-dialog.js";
 import { useMountedRef } from "../../shared/mounted-ref.js";
+import { useOpenkkNotices } from "../../shared/notices/notices.js";
 import {
   earlierFiscalPeriods,
   OpeningBsCarryover,
@@ -88,6 +89,7 @@ export function OpeningBsBody({
   const assistState = useOpenkkAssist();
   const { confirm, dialog } = useConfirmDialog();
   const mounted = useMountedRef();
+  const notices = useOpenkkNotices();
   const [screenError, setScreenError] = useState<unknown>(null);
   const [isSaving, setIsSaving] = useState(false);
   const saveLock = useRef(new ExclusiveActionLock());
@@ -244,14 +246,19 @@ export function OpeningBsBody({
       savedJustNow.current = true;
       if (mounted.current) onSwitchToStep(3);
     } catch (error) {
-      setScreenError(
-        AppError.from(error, {
-          fallbackUserMessage: "期首のBSの更新に失敗しました",
-          fallbackDeveloperMessage:
-            "steps/opening-bs: updateFiscalPeriod failed",
-          statusCode: null,
-        }),
-      );
+      const failure = AppError.from(error, {
+        fallbackUserMessage: "期首のBSの更新に失敗しました",
+        fallbackDeveloperMessage: "steps/opening-bs: updateFiscalPeriod failed",
+        statusCode: null,
+      });
+      if (!mounted.current) {
+        notices.show({
+          tone: "danger",
+          message: `「${currentFiscalPeriod.name}」: ${failure.messageForUser}`,
+        });
+        return;
+      }
+      setScreenError(failure);
     } finally {
       setIsSaving(false);
       release();

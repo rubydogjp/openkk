@@ -40,6 +40,7 @@ import { MasterSetRow } from "./master-set-row.js";
 import { useUnsavedPageInput } from "../../shared/leave-guard.js";
 import { AskBeforeLeavingOnBack } from "../../shared/ask-before-leaving-on-back.js";
 import { useMountedRef } from "../../shared/mounted-ref.js";
+import { useOpenkkNotices } from "../../shared/notices/notices.js";
 
 const OPENING_BS_STEP = 2;
 
@@ -68,6 +69,7 @@ export function FiscalPeriodSettingsBody({
   const [isDiscarding, setIsDiscarding] = useState(false);
   const startLock = useRef(new ExclusiveActionLock());
   const mounted = useMountedRef();
+  const notices = useOpenkkNotices();
 
   useEffect(() => {
     setName(currentFiscalPeriod?.name ?? "");
@@ -184,15 +186,20 @@ export function FiscalPeriodSettingsBody({
         if (mounted.current) onSwitchToStep(OPENING_BS_STEP);
       });
     } catch (error) {
+      const failure = AppError.from(error, {
+        fallbackUserMessage: "期間の開始に失敗しました",
+        fallbackDeveloperMessage: "steps/fiscal-period-settings: start failed",
+        statusCode: null,
+      });
+      if (!mounted.current) {
+        notices.show({
+          tone: "danger",
+          message: `「${currentFiscalPeriod.name}」: ${failure.messageForUser}`,
+        });
+        return;
+      }
       onStayOnShownStep(false);
-      setScreenError(
-        AppError.from(error, {
-          fallbackUserMessage: "期間の開始に失敗しました",
-          fallbackDeveloperMessage:
-            "steps/fiscal-period-settings: start failed",
-          statusCode: null,
-        }),
-      );
+      setScreenError(failure);
     } finally {
       setIsStarting(false);
       release();

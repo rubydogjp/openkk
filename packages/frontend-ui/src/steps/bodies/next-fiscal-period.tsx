@@ -43,6 +43,8 @@ import {
 import { isDayBefore, reversalCandidateLabel } from "./opening-bs-carryover.js";
 import { useUnsavedPageInput } from "../../shared/leave-guard.js";
 import { useRouter } from "../../routing/routing.js";
+import { useMountedRef } from "../../shared/mounted-ref.js";
+import { useOpenkkNotices } from "../../shared/notices/notices.js";
 import { AskBeforeLeavingOnBack } from "../../shared/ask-before-leaving-on-back.js";
 
 type CarryOptions = {
@@ -82,6 +84,8 @@ export function NextFiscalPeriodBody({
 }) {
   const config = useOpenkkConfig();
   const router = useRouter();
+  const mounted = useMountedRef();
+  const notices = useOpenkkNotices();
   const nextPeriodFooter = useOpenkkCallout("stepNextFiscalPeriodFooter");
   const appState = useOpenkkAppState();
   const bookFiles = useOpenkkBookFiles();
@@ -246,15 +250,20 @@ export function NextFiscalPeriodBody({
       });
       setCreateFailure(null);
     } catch (error) {
-      setCreateFailure({
-        error: AppError.from(error, {
-          fallbackUserMessage: "次の期間の作成に失敗しました",
-          fallbackDeveloperMessage:
-            "steps/next-fiscal-period: createNextFiscalPeriod failed",
-          statusCode: null,
-        }),
-        inputs: createInputs,
+      const failure = AppError.from(error, {
+        fallbackUserMessage: "次の期間の作成に失敗しました",
+        fallbackDeveloperMessage:
+          "steps/next-fiscal-period: createNextFiscalPeriod failed",
+        statusCode: null,
       });
+      if (!mounted.current) {
+        notices.show({
+          tone: "danger",
+          message: `「${name}」: ${failure.messageForUser}`,
+        });
+        return;
+      }
+      setCreateFailure({ error: failure, inputs: createInputs });
     } finally {
       setIsCreating(false);
       release();
