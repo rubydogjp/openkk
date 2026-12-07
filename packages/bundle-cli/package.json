@@ -1,6 +1,6 @@
 {
   "name": "@rubydogjp/openkk-bundle-cli",
-  "version": "26.4.1",
+  "version": "26.4.2",
   "private": true,
   "type": "module",
   "bin": {
@@ -11,12 +11,12 @@
     "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').chmodSync('dist/bin.js', 0o755)\""
   },
   "dependencies": {
-    "@rubydogjp/openkk-backend-api": "^26.4.1",
-    "@rubydogjp/openkk-client-terminal": "^26.4.1",
-    "@rubydogjp/openkk-file-adapter": "^26.4.1",
-    "@rubydogjp/openkk-driver": "^26.4.1",
-    "@rubydogjp/openkk-embedded-backend-adapter": "^26.4.1",
-    "@rubydogjp/openkk-frontend-cli": "^26.4.1"
+    "@rubydogjp/openkk-backend-api": "^26.4.2",
+    "@rubydogjp/openkk-client-terminal": "^26.4.2",
+    "@rubydogjp/openkk-file-adapter": "^26.4.2",
+    "@rubydogjp/openkk-driver": "^26.4.2",
+    "@rubydogjp/openkk-embedded-backend-adapter": "^26.4.2",
+    "@rubydogjp/openkk-frontend-cli": "^26.4.2"
   },
   "description": "オープン会計 bundle-cli — openkk-cli (command: openkk): client-terminal and frontend-cli bundled with an embedded backend over a .openkk file (beta)",
   "devDependencies": {

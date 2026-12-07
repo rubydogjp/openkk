@@ -1,6 +1,6 @@
 {
   "name": "@rubydogjp/openkk-backend-api",
-  "version": "26.4.1",
+  "version": "26.4.2",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -16,7 +16,7 @@
     "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@rubydogjp/openkk-engine": "^26.4.1"
+    "@rubydogjp/openkk-engine": "^26.4.2"
   },
   "devDependencies": {
     "typescript": "^6.0.3"

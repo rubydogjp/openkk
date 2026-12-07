@@ -1,6 +1,6 @@
 {
   "name": "@rubydogjp/openkk-bundle-original",
-  "version": "26.4.1",
+  "version": "26.4.2",
   "private": true,
   "type": "module",
   "description": "オープン会計 runnable Next.js app: open-source double-entry bookkeeping for sole proprietors.",
@@ -12,13 +12,13 @@
     "lint": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@rubydogjp/openkk-backend-api": "^26.4.1",
-    "@rubydogjp/openkk-browser-adapter": "^26.4.1",
-    "@rubydogjp/openkk-client-browser": "^26.4.1",
-    "@rubydogjp/openkk-db-shared": "^26.4.1",
-    "@rubydogjp/openkk-driver": "^26.4.1",
-    "@rubydogjp/openkk-embedded-backend-adapter": "^26.4.1",
-    "@rubydogjp/openkk-frontend-ui": "^26.4.1",
+    "@rubydogjp/openkk-backend-api": "^26.4.2",
+    "@rubydogjp/openkk-browser-adapter": "^26.4.2",
+    "@rubydogjp/openkk-client-browser": "^26.4.2",
+    "@rubydogjp/openkk-db-shared": "^26.4.2",
+    "@rubydogjp/openkk-driver": "^26.4.2",
+    "@rubydogjp/openkk-embedded-backend-adapter": "^26.4.2",
+    "@rubydogjp/openkk-frontend-ui": "^26.4.2",
     "next": "^16.4.5",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
