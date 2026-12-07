@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { AppError, DEFAULT_EDITING_POLICY } from "../../domain/index.js";
+import {
+  AppError,
+  DEFAULT_EDITING_POLICY,
+  DEFAULT_FISCAL_PERIOD_POLICY,
+} from "../../domain/index.js";
 import {
   fakeBackend,
   fakeConfig,
@@ -228,6 +232,57 @@ describe("createOpenkkAppStore", () => {
     expect(store.getState().currentFiscalPeriodId).toBe(createdId);
     expect(store.getState().currentFiscalPeriod?.name).toBe("2027年");
     expect(storage.items.get("test.fiscal_period_id")).toBe(createdId);
+  });
+
+  it("leaves out the period it carried over from when the backend removes it with the next one", async () => {
+    const fake = fakeBackend();
+    fake.fiscalPeriods.push(
+      fakeFiscalPeriod({
+        id: "fp-2026",
+        phase: "post_closing",
+        documentsReceivedCompleted: true,
+      }),
+    );
+    const createNext = fake.backend.fiscalPeriods.createNext;
+    fake.backend.fiscalPeriods.createNext = async (input) => {
+      const created = await createNext(input);
+      fake.fiscalPeriods.splice(
+        fake.fiscalPeriods.findIndex(
+          (period) => period.id === input.sourceFiscalPeriodId,
+        ),
+        1,
+      );
+      return created;
+    };
+    const store = createOpenkkAppStore({
+      config: fakeConfig({
+        fiscalPeriodPolicy: {
+          ...DEFAULT_FISCAL_PERIOD_POLICY,
+          nextFiscalPeriodRemovesSource: true,
+        },
+      }),
+      backend: fake.backend,
+      storage: fakeStorage({}),
+    });
+    store.start();
+    await settle();
+    store.getState().selectFiscalPeriod("fp-2026");
+
+    const createdId = await store.getState().createNextFiscalPeriod({
+      sourceFiscalPeriodId: "fp-2026",
+      name: "2027年",
+      startDate: "2027-01-01",
+      endDate: "2027-12-31",
+      carryBalances: true,
+      reversalEntryIds: [],
+      carryFixedAssets: true,
+    });
+    await settle();
+
+    expect(store.getState().fiscalPeriods.map((period) => period.id)).toEqual([
+      createdId,
+    ]);
+    expect(store.getState().currentFiscalPeriodId).toBe(createdId);
   });
 
   it("drops a period list that a change made stale and reads the list again", async () => {

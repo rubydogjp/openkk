@@ -4,10 +4,12 @@ export type OpenkkAuthMode = "embedded" | "custom";
 
 export type FiscalPeriodPolicy = {
   allowLegacyArchiveImport: boolean;
+  nextFiscalPeriodRemovesSource: boolean;
 };
 
 export const DEFAULT_FISCAL_PERIOD_POLICY: FiscalPeriodPolicy = {
   allowLegacyArchiveImport: true,
+  nextFiscalPeriodRemovesSource: false,
 };
 
 export type EditingPolicy = {

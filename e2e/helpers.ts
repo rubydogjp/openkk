@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { OpenkkDbPort } from "@rubydogjp/openkk-engine";
 
 const STORAGE_NOTICE_SEEN_KEY = "openkk.book-storage-notice.seen";
@@ -124,6 +124,15 @@ export async function openFromSideMenu(page: Page, name: string) {
 export async function gotoInApp(page: Page, url: string) {
   await waitUntilNothingIsBeingStored(page);
   await page.goto(url);
+}
+
+export async function dismissWithEscape(page: Page, layer: Locator) {
+  await expect
+    .poll(() =>
+      layer.evaluate((element) => element.contains(document.activeElement)),
+    )
+    .toBe(true);
+  await page.keyboard.press("Escape");
 }
 
 export async function reloadInApp(page: Page) {

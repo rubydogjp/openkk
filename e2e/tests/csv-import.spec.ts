@@ -6,6 +6,7 @@ import {
   createFiscalPeriod,
   importEntriesFile,
   openJournalSheet,
+  dismissWithEscape,
 } from "../helpers";
 
 const CSV_FIXTURE = path.resolve("e2e/fixtures/csv-import-test.csv");
@@ -272,7 +273,7 @@ test.describe("journal table import and export", () => {
     await page.keyboard.press("Enter");
     await expect(drawer).toBeVisible();
     await expect(drawer.getByLabel("摘要")).toHaveValue("CSVテスト売上");
-    await page.keyboard.press("Escape");
+    await dismissWithEscape(page, drawer);
     await expect(drawer).toHaveCount(0);
 
     await page

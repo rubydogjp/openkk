@@ -18,6 +18,7 @@ import {
   waitUntilBootPhase,
   waitUntilBooksStored,
   waitUntilSettled,
+  dismissWithEscape,
 } from "../helpers";
 import { RELEASE_FIXTURE_DIR, seedLegacyDatabase } from "../legacy-seed";
 
@@ -217,7 +218,7 @@ async function expectNumbersCarriedInto2026(page: Page) {
     await page.getByText(name, { exact: true }).click();
     const asset = page.getByRole("dialog", { name: "固定資産の編集" });
     await expect(asset.getByLabel("期首の未償却残高")).toHaveValue(bookValue);
-    await page.keyboard.press("Escape");
+    await dismissWithEscape(page, asset);
     await expect(asset).not.toBeVisible();
   }
 }

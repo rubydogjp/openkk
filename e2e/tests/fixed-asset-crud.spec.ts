@@ -6,6 +6,7 @@ import {
   clickButton,
   createFiscalPeriod,
   openFixedAssets,
+  dismissWithEscape,
 } from "../helpers";
 
 const BOOK_VALUE_ON_THE_SIM_TODAY = "67,500 円";
@@ -386,7 +387,7 @@ test.describe("fixed asset CRUD", () => {
     await page.getByRole("button", { name: "追加" }).click();
     const drawer = page.getByRole("dialog", { name: "固定資産の追加" });
     await expect(drawer).toBeVisible();
-    await page.keyboard.press("Escape");
+    await dismissWithEscape(page, drawer);
     await expect(drawer).not.toBeVisible({ timeout: 5_000 });
 
     await page.getByRole("button", { name: "追加" }).click();

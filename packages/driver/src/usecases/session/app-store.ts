@@ -299,6 +299,16 @@ export function createOpenkkAppStore(dependencies: {
           const created = await backend.fiscalPeriods.createNext(input);
           assertAuthStillCurrent();
           storeFiscalPeriod(created);
+          if (config.fiscalPeriodPolicy.nextFiscalPeriodRemovesSource) {
+            fiscalPeriodListVersion.invalidate(ALL_FISCAL_PERIODS);
+            update({
+              fiscalPeriods: data
+                .getState()
+                .fiscalPeriods.filter(
+                  (period) => period.id !== input.sourceFiscalPeriodId,
+                ),
+            });
+          }
           update({ currentFiscalPeriodId: created.id });
           return created.id;
         },

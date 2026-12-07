@@ -117,11 +117,12 @@ type OpenkkBackendPort = {
 
 ## Fiscal Period Policy
 
-`OpenkkConfig.fiscalPeriodPolicy` holds one switch.
+`OpenkkConfig.fiscalPeriodPolicy` holds two switches.
 
-| Field                      | Default | Meaning                                                                    |
-| -------------------------- | ------- | -------------------------------------------------------------------------- |
-| `allowLegacyArchiveImport` | `true`  | Allow importing an archive zip made by an earlier version (legacy import). |
+| Field                           | Default | Meaning                                                                                                                                                                                                                                                          |
+| ------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allowLegacyArchiveImport`      | `true`  | Allow importing an archive zip made by an earlier version (legacy import).                                                                                                                                                                                       |
+| `nextFiscalPeriodRemovesSource` | `false` | The backend removes the source period, with its records, when `fiscalPeriods.createNext` creates the next one. Step 6 asks before creating ("the source goes away and cannot be brought back; back it up first"), and the driver drops the source from its list. |
 
 `opening` is always present: a period without opening balances carries an empty one.
 

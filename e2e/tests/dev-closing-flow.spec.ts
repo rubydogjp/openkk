@@ -14,6 +14,7 @@ import {
   readBackedUpPeriods,
   readPrintedReport,
   waitUntilSettled,
+  dismissWithEscape,
 } from "../helpers";
 
 const YEAR_ENTRIES_FIXTURE = "e2e/fixtures/dev-closing-entries.json";
@@ -126,7 +127,7 @@ test.describe("openkk closing flow", () => {
     await expect(readOnly).toBeVisible();
     await expect(readOnly).toContainText(SCENARIO_ASSET_DEPRECIATION);
     await expect(readOnly).toContainText(SCENARIO_ASSET_DEPRECIATION_2026);
-    await page.keyboard.press("Escape");
+    await dismissWithEscape(page, readOnly);
     await expect(readOnly).not.toBeVisible();
     await openFixedAssets(page);
     await page.getByText(SCENARIO_ASSET_NAME, { exact: true }).click();
@@ -226,7 +227,7 @@ test.describe("openkk closing flow", () => {
     await expect(carriedAsset.getByLabel("期首の未償却残高")).toHaveValue(
       SCENARIO_ASSET_BOOK_VALUE_AT_2027,
     );
-    await page.keyboard.press("Escape");
+    await dismissWithEscape(page, carriedAsset);
     await expect(carriedAsset).not.toBeVisible();
 
     await openFiscalPeriodList(page);

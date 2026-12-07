@@ -47,6 +47,10 @@ import { backupResultMessage } from "../../shell/backup-notices.js";
 import { useMountedRef } from "../../shared/mounted-ref.js";
 import { useOpenkkNotices } from "../../shared/notices/notices.js";
 import { AskBeforeLeavingOnBack } from "../../shared/ask-before-leaving-on-back.js";
+import {
+  type ConfirmDialogOptions,
+  useConfirmDialog,
+} from "../../shared/confirm-dialog.js";
 
 type CarryOptions = {
   bs: boolean;
@@ -91,6 +95,7 @@ export function NextFiscalPeriodBody({
   const appState = useOpenkkAppState();
   const bookFiles = useOpenkkBookFiles();
   const entriesState = useOpenkkEntries();
+  const { confirm, dialog } = useConfirmDialog();
   const [screenError, setScreenError] = useState<unknown>(null);
   const [createFailure, setCreateFailure] = useState<{
     error: unknown;
@@ -235,6 +240,15 @@ export function NextFiscalPeriodBody({
     if (!canCreateNext) return;
     const release = workflowLock.current.tryAcquire();
     if (release == null) return;
+    if (
+      config.fiscalPeriodPolicy.nextFiscalPeriodRemovesSource &&
+      !(await confirm(
+        sourceRemovalConfirmation(currentFiscalPeriod.name, bookFiles != null),
+      ))
+    ) {
+      release();
+      return;
+    }
     setIsCreating(true);
     try {
       await new Promise<void>((resolve) => {
@@ -302,6 +316,7 @@ export function NextFiscalPeriodBody({
     <>
       <FormStyles />
       <CheckboxStyles />
+      {dialog}
       {hasUnsavedNextInputs && !isCreating ? <AskBeforeLeavingOnBack /> : null}
 
       {!canEnterPage ? (
@@ -598,4 +613,23 @@ export function NextFiscalPeriodBody({
       ) : null}
     </>
   );
+}
+
+export function sourceRemovalConfirmation(
+  sourceName: string,
+  canBackUp: boolean,
+): ConfirmDialogOptions {
+  return {
+    tone: "danger",
+    title: "次の期間の作成",
+    body: [
+      `次の期間を作ると、「${sourceName}」は消えます。元に戻せません。`,
+      ...(canBackUp
+        ? [
+            "残しておくときは、先にこの画面の「バックアップ」でファイルに保存してください。",
+          ]
+        : []),
+    ],
+    confirmLabel: "作成する",
+  };
 }
