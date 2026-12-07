@@ -280,6 +280,12 @@ export function parseJournalTableCsv(text: string): JournalTableFileRow[] {
   const rows: JournalTableFileRow[] = [];
   body.forEach((cells, index) => {
     if (isBlankCsvRow(cells)) return;
+    if (cells.slice(names.length).some((extra) => extra.trim() !== "")) {
+      throw journalTableFileError(
+        `journal CSV row ${index + 2} has more cells than the header`,
+        `${index + 2} 行目のセルが見出しより多くなっています。摘要などにカンマを入れるときは、そのセルを "…" で囲んでください`,
+      );
+    }
     const cell = (field: keyof JournalTableRow) => {
       const column = columns[JOURNAL_TABLE_FIELDS.indexOf(field)] ?? -1;
       return column === -1

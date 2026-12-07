@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { AppError } from "@rubydogjp/openkk-driver";
@@ -255,6 +256,8 @@ async function dispatch(
   const files: CliFiles = {
     resolve: (target) => path.resolve(io.cwd, target),
     exists: (filePath) => fs.existsSync(filePath),
+    isFolder: (filePath) =>
+      fs.existsSync(filePath) && fs.statSync(filePath).isDirectory(),
     size: (filePath) => fs.statSync(filePath).size,
     readBytes: (filePath) => new Uint8Array(fs.readFileSync(filePath)),
     writeText: (filePath, text) => writeNewFile(filePath, text),
@@ -284,31 +287,60 @@ async function dispatch(
   return EXIT_OK;
 }
 
-const EXIT_INTERRUPTED = 130;
+const SIGNALS_THAT_STOP_A_COMMAND = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+const EXIT_CODE_BASE_OF_A_SIGNAL = 128;
 const SQLITE_JOURNAL_SUFFIX = "-journal";
 const filesToRemoveIfInterrupted = new Set<string>();
 
-function removeBookFiles(filePath: string): void {
-  fs.rmSync(filePath, { force: true });
-  fs.rmSync(`${filePath}${SQLITE_JOURNAL_SUFFIX}`, { force: true });
+function emptyFileALinkPointsTo(filePath: string): string | null {
+  try {
+    if (!fs.lstatSync(filePath).isSymbolicLink()) return null;
+    const target = fs.realpathSync(filePath);
+    return fs.statSync(target).size === 0 ? target : null;
+  } catch {
+    return null;
+  }
 }
 
-function removeFilesAndExit(): void {
+function removeBookFiles(filePath: string): void {
+  const bookPath = emptyFileALinkPointsTo(filePath) ?? filePath;
+  fs.rmSync(bookPath, { force: true });
+  fs.rmSync(`${bookPath}${SQLITE_JOURNAL_SUFFIX}`, { force: true });
+}
+
+function removeFilesAndExit(signal: NodeJS.Signals): void {
   for (const filePath of filesToRemoveIfInterrupted) {
     removeBookFiles(filePath);
   }
-  process.exit(EXIT_INTERRUPTED);
+  process.exit(EXIT_CODE_BASE_OF_A_SIGNAL + os.constants.signals[signal]);
+}
+
+let listeningForSignals = false;
+
+function stopListeningForSignalsOnceTheyArrived(): void {
+  setImmediate(() => {
+    setImmediate(() => {
+      if (filesToRemoveIfInterrupted.size > 0 || !listeningForSignals) return;
+      listeningForSignals = false;
+      for (const signal of SIGNALS_THAT_STOP_A_COMMAND) {
+        process.off(signal, removeFilesAndExit);
+      }
+    });
+  });
 }
 
 function removeIfInterrupted(filePath: string): () => void {
-  if (filesToRemoveIfInterrupted.size === 0) {
-    process.once("SIGINT", removeFilesAndExit);
+  if (!listeningForSignals) {
+    listeningForSignals = true;
+    for (const signal of SIGNALS_THAT_STOP_A_COMMAND) {
+      process.once(signal, removeFilesAndExit);
+    }
   }
   filesToRemoveIfInterrupted.add(filePath);
   return () => {
     filesToRemoveIfInterrupted.delete(filePath);
     if (filesToRemoveIfInterrupted.size === 0) {
-      process.off("SIGINT", removeFilesAndExit);
+      stopListeningForSignalsOnceTheyArrived();
     }
   };
 }

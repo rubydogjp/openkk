@@ -50,6 +50,16 @@ export function assertFixedAssetPatchInput(
   existing: FixedAssetApiRecord,
 ): asserts patch is FixedAssetPatchInput {
   const value = requireObject(patch, "Fixed asset patch");
+  const unknownKey =
+    Object.keys(value).find(
+      (key) => !(FIXED_ASSET_PATCH_KEYS as readonly string[]).includes(key),
+    ) ?? null;
+  if (unknownKey != null) {
+    throw engineValidationError(
+      `Fixed asset patch has an unknown key: ${unknownKey}`,
+      null,
+    );
+  }
   assertNoDepreciationRate(value);
   if (value.name !== undefined) {
     assertTextFieldChange(value.name, existing.name, "Fixed asset name");

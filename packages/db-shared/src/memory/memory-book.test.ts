@@ -539,6 +539,20 @@ describe("openMemoryBook rebuilt book", () => {
     });
   });
 
+  it("refuses records that the rebuilt book reads back differently, as its last net against losing a value", async () => {
+    const book = await open(null);
+    await book.db.fiscalPeriods.create("user-1", period);
+    const [records] = await readBookRecords(book);
+    const withAValueTheBookDoesNotKeep = {
+      ...records!,
+      fiscalPeriod: { ...records!.fiscalPeriod, valueNotKept: "kept?" },
+    };
+
+    await expect(
+      rebuildBookFileBytes(withAValueTheBookDoesNotKeep, book.lastChangedAt()),
+    ).rejects.toThrow(/does not match its source/);
+  });
+
   it("refuses records in which two entries carry the same entry number", async () => {
     const book = await open(null);
     const created = await book.db.fiscalPeriods.create("user-1", period);

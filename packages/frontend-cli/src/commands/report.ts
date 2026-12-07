@@ -19,16 +19,23 @@ const REPORT_KIND_BY_ARGUMENT = new Map<string, FiscalPeriodReportKind>([
   ["details", "statementDetails"],
 ]);
 
-export async function runReportCommand(
-  context: CliCommandContext,
-): Promise<void> {
-  const [periodId, kindArgument] = context.args;
+export function requireReportKind(
+  kindArgument: string | null,
+): FiscalPeriodReportKind {
   const kind = REPORT_KIND_BY_ARGUMENT.get(kindArgument ?? "");
   if (kind == null) {
     throw new CliUsageError(
       "report <期間id> のあとに journal / ledger / fs / details を指定してください",
     );
   }
+  return kind;
+}
+
+export async function runReportCommand(
+  context: CliCommandContext,
+): Promise<void> {
+  const [periodId, kindArgument] = context.args;
+  const kind = requireReportKind(kindArgument ?? null);
   const period = await requireFiscalPeriod(context.backend, periodId ?? null);
   const today = context.today();
   const html = buildFiscalPeriodReport(

@@ -670,6 +670,25 @@ describe("readJournalTableEntries problems", () => {
     expect(entry?.businessRate).toBe(0.8);
   });
 
+  it("refuses a row with more cells than the header, as a comma left out of quotes would cut the description short, and takes empty cells after the last column", () => {
+    const header = "日付,借方科目,借方金額,貸方科目,貸方金額,摘要";
+    expect(() =>
+      parseJournalTableCsv(
+        `${header}\n2026-07-01,消耗品費,100,現金,100,ペン, 赤 3本\n`,
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        messageForUser:
+          '2 行目のセルが見出しより多くなっています。摘要などにカンマを入れるときは、そのセルを "…" で囲んでください',
+      }),
+    );
+    expect(
+      parseJournalTableCsv(
+        `${header}\n2026-07-01,消耗品費,100,現金,100,"ペン, 赤 3本",,\n`,
+      ).map((row) => row.description),
+    ).toEqual(["ペン, 赤 3本"]);
+  });
+
   it("refuses a table that has the same column twice", () => {
     expect(() => parseJournalTableCsv(`${HEADER},摘要\n`)).toThrow(
       "journal CSV has the column 摘要 twice",

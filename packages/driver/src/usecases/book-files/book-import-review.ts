@@ -49,6 +49,8 @@ function replacingMessage(
   switch (replacingCase) {
     case "changed_outside":
       return `ファイルを優先して、${kept}を上書きします。`;
+    case "replaces_unreadable_book":
+      return `${kept}は読めない帳簿です。ファイルを優先して上書きすると、その帳簿は戻せません (残すときは先に、期間の選択の行の「ファイルに保存」をしてください)。`;
     case "replaces_app_changes":
     case "changed_both":
       return `${kept}に、バックアップしていない変更があります。ファイルを優先して上書きすると失われます。`;

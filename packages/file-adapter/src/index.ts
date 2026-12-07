@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -40,8 +41,21 @@ export type BookFile = {
     fiscalPeriodId: string,
     targetPath: string,
   ): Promise<void>;
+  readAtOneMoment<Result>(read: () => Promise<Result>): Promise<Result>;
   close(): void;
 };
+
+async function readingAtOneMoment<Result>(
+  database: DatabaseSync,
+  read: () => Promise<Result>,
+): Promise<Result> {
+  database.exec("BEGIN");
+  try {
+    return await read();
+  } finally {
+    if (database.isTransaction) database.exec("COMMIT");
+  }
+}
 
 const MIGRATED_COPY_FOLDER_PREFIX = "openkk-read-";
 const MIGRATED_COPY_NAME = "book.openkk";
@@ -89,6 +103,7 @@ export async function openBookFile(
       db,
       copyFiscalPeriodInto: (fiscalPeriodId, targetPath) =>
         copyFiscalPeriodInto(database, db, fiscalPeriodId, targetPath),
+      readAtOneMoment: (read) => readingAtOneMoment(database, read),
       close: () => database.close(),
     };
   } catch (error) {
@@ -237,6 +252,7 @@ async function bookFileOn(
     db,
     copyFiscalPeriodInto: (fiscalPeriodId, targetPath) =>
       copyFiscalPeriodInto(database, db, fiscalPeriodId, targetPath),
+    readAtOneMoment: (read) => readingAtOneMoment(database, read),
     close,
   };
 }
@@ -259,17 +275,21 @@ function openDatabase(
   return database;
 }
 
-function takeBackAWriteThatStoppedHalfway(path: string): void {
+function takeBackAWriteThatStoppedHalfway(givenPath: string): void {
+  if (removeTheJournalOfAStoppedFirstWrite(givenPath)) return;
+  if (!existsSync(givenPath)) return;
+  const path = realpathSync(givenPath);
   const journalPath = `${path}${SQLITE_JOURNAL_SUFFIX}`;
-  if (!existsSync(path) || !existsSync(journalPath)) return;
+  if (!existsSync(journalPath)) return;
   if (statSync(path).size === 0) {
     rmSync(journalPath, { force: true });
     return;
   }
+  const sqliteWouldTakeBackAWrite = sqliteSeesAWriteToTakeBack(path);
   if (
-    sqliteSeesAWriteToTakeBack(path) &&
+    sqliteWouldTakeBackAWrite &&
     (!theJournalWasWrittenForThisFile(path, journalPath) ||
-      !takingBackOnACopyLeavesASoundBook(path, journalPath))
+      aCopyHoldsASoundBook(path, journalPath) === "not_sound")
   ) {
     throw engineConflictError(
       `the journal of a stopped write does not belong to this book: ${journalPath}`,
@@ -285,6 +305,50 @@ function takeBackAWriteThatStoppedHalfway(path: string): void {
   } finally {
     database?.close();
   }
+}
+
+const TIMES_TO_LOOK_AGAIN_AT_A_CHANGED_JOURNAL = 3;
+
+function removeTheJournalOfAStoppedFirstWrite(givenPath: string): boolean {
+  for (
+    let look = 0;
+    look < TIMES_TO_LOOK_AGAIN_AT_A_CHANGED_JOURNAL;
+    look += 1
+  ) {
+    if (!existsSync(givenPath)) return false;
+    const path = realpathSync(givenPath);
+    const journalPath = `${path}${SQLITE_JOURNAL_SUFFIX}`;
+    if (!existsSync(journalPath) || statSync(path).size === 0) return false;
+    const journalChecked = readFileSync(journalPath);
+    if (
+      !sqliteSeesAWriteToTakeBack(path) ||
+      !takingBackWouldOnlyEmptyTheFile(journalPath)
+    ) {
+      return false;
+    }
+    const copy = aCopyHoldsASoundBook(path, null);
+    if (copy === "could_not_check") {
+      throw engineConflictError(
+        `no copy of a book left with the journal of a stopped first write could be made to check it: ${journalPath}`,
+        `同じフォルダに「${basename(journalPath)}」が残っています。空のファイルに帳簿を作り始めた書き込みが途中で止まった記録です。帳簿ファイルが帳簿として読めるかを一時フォルダの写しで確かめようとしましたが、写しを作れませんでした。どちらにも手を付けていません。一時フォルダ (${tmpdir()}) の空きと書き込みを確かめてから、もう一度開いてください: ${path}`,
+      );
+    }
+    if (copy === "not_sound") {
+      throw engineConflictError(
+        `the journal of a stopped first write would empty a file that alone holds no sound book: ${journalPath}`,
+        `同じフォルダに「${basename(journalPath)}」が残っています。空のファイルに帳簿を作り始めた書き込みが途中で止まった記録で、取り消すと帳簿ファイルが空になります。帳簿ファイルだけでは帳簿として読めないので、どちらにも手を付けていません。作り始めたばかりの帳簿なら、2 つとも消してから作り直してください: ${path}`,
+      );
+    }
+    if (readFileSync(journalPath).equals(journalChecked)) {
+      rmSync(journalPath, { force: true });
+      return true;
+    }
+  }
+  const path = realpathSync(givenPath);
+  throw engineConflictError(
+    `the journal next to the book kept changing while it was checked: ${path}${SQLITE_JOURNAL_SUFFIX}`,
+    `帳簿ファイルの隣の「${basename(path)}${SQLITE_JOURNAL_SUFFIX}」が、確かめている間に変わりました。ほかの openkk がこの帳簿を開いていれば、それを閉じてから、もう一度開いてください。どちらのファイルにも手を付けていません: ${path}`,
+  );
 }
 
 function sqliteSeesAWriteToTakeBack(path: string): boolean {
@@ -306,6 +370,7 @@ const JOURNAL_MAGIC = Buffer.from([
   0xd9, 0xd5, 0x05, 0xf9, 0x20, 0xa1, 0x63, 0xd7,
 ]);
 const JOURNAL_RECORD_COUNT_OFFSET = 8;
+const JOURNAL_ORIGINAL_PAGE_COUNT_OFFSET = 16;
 const JOURNAL_SECTOR_SIZE_OFFSET = 20;
 const JOURNAL_PAGE_SIZE_OFFSET = 24;
 const JOURNAL_RECORDS_TO_THE_END = 0xffffffff;
@@ -338,13 +403,28 @@ function theJournalWasWrittenForThisFile(
   );
 }
 
-function changeCounterInTheJournal(journal: Buffer): number | null {
-  if (
-    journal.length < JOURNAL_PAGE_SIZE_OFFSET + 4 ||
-    !journal.subarray(0, JOURNAL_MAGIC.length).equals(JOURNAL_MAGIC)
-  ) {
-    return null;
+function holdsAJournalHeader(journal: Buffer): boolean {
+  return (
+    journal.length >= JOURNAL_PAGE_SIZE_OFFSET + 4 &&
+    journal.subarray(0, JOURNAL_MAGIC.length).equals(JOURNAL_MAGIC)
+  );
+}
+
+function takingBackWouldOnlyEmptyTheFile(journalPath: string): boolean {
+  let journal: Buffer;
+  try {
+    journal = readFileSync(journalPath);
+  } catch {
+    return false;
   }
+  return (
+    holdsAJournalHeader(journal) &&
+    journal.readUInt32BE(JOURNAL_ORIGINAL_PAGE_COUNT_OFFSET) === 0
+  );
+}
+
+function changeCounterInTheJournal(journal: Buffer): number | null {
+  if (!holdsAJournalHeader(journal)) return null;
   const recordCount = journal.readUInt32BE(JOURNAL_RECORD_COUNT_OFFSET);
   const sectorSize = journal.readUInt32BE(JOURNAL_SECTOR_SIZE_OFFSET);
   const pageSize = journal.readUInt32BE(JOURNAL_PAGE_SIZE_OFFSET);
@@ -367,25 +447,29 @@ function changeCounterInTheJournal(journal: Buffer): number | null {
   return null;
 }
 
-function takingBackOnACopyLeavesASoundBook(
+type CopyCheck = "sound" | "not_sound" | "could_not_check";
+
+function aCopyHoldsASoundBook(
   path: string,
-  journalPath: string,
-): boolean {
+  journalPath: string | null,
+): CopyCheck {
   let folder: string;
   try {
     folder = mkdtempSync(join(tmpdir(), STOPPED_WRITE_COPY_FOLDER_PREFIX));
   } catch {
-    return true;
+    return "could_not_check";
   }
   try {
     const copyPath = join(folder, basename(path));
     try {
       copyFileSync(path, copyPath);
-      copyFileSync(journalPath, `${copyPath}${SQLITE_JOURNAL_SUFFIX}`);
       chmodSync(copyPath, WRITABLE_COPY_MODE);
-      chmodSync(`${copyPath}${SQLITE_JOURNAL_SUFFIX}`, WRITABLE_COPY_MODE);
+      if (journalPath != null) {
+        copyFileSync(journalPath, `${copyPath}${SQLITE_JOURNAL_SUFFIX}`);
+        chmodSync(`${copyPath}${SQLITE_JOURNAL_SUFFIX}`, WRITABLE_COPY_MODE);
+      }
     } catch {
-      return true;
+      return "could_not_check";
     }
     let copy: DatabaseSync | null = null;
     try {
@@ -395,10 +479,12 @@ function takingBackOnACopyLeavesASoundBook(
         .prepare("PRAGMA integrity_check")
         .all()
         .map((row) => Object.values(row)[0]);
-      if (findings.length !== 1 || findings[0] !== "ok") return false;
-      return holdsAnOpenkkBook(createNodeSqliteConnection(copy, copyPath));
+      if (findings.length !== 1 || findings[0] !== "ok") return "not_sound";
+      return holdsAnOpenkkBook(createNodeSqliteConnection(copy, copyPath))
+        ? "sound"
+        : "not_sound";
     } catch {
-      return false;
+      return "not_sound";
     } finally {
       copy?.close();
     }

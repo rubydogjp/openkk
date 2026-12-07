@@ -66,6 +66,7 @@ export function StepsPageScreen({
   const activeStepNo = urlActiveStep ?? currentStepNumber;
 
   const previousCurrentStepRef = useRef<number | null>(null);
+  const periodOfPreviousStepRef = useRef<string | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shownStepRef = useRef<number | null>(null);
@@ -100,21 +101,31 @@ export function StepsPageScreen({
       landingRef.current = null;
       stayOnStepRef.current = null;
       previousCurrentStepRef.current = currentStepNumber;
+      periodOfPreviousStepRef.current = fiscalPeriodId;
       const path = STEP_PATHS[landing.stepNo];
       if (urlActiveStep !== landing.stepNo && path != null) {
         router.replaceKeepingScroll(path);
       }
       return;
     }
-    if (previousCurrentStepRef.current === currentStepNumber) return;
-    const isFirstSync = previousCurrentStepRef.current === null;
+    const previousCurrentStep = previousCurrentStepRef.current;
+    if (previousCurrentStep === currentStepNumber) return;
+    const isFirstSync = previousCurrentStep === null;
+    const samePeriod = periodOfPreviousStepRef.current === fiscalPeriodId;
     previousCurrentStepRef.current = currentStepNumber;
+    periodOfPreviousStepRef.current = fiscalPeriodId;
     if (isFirstSync) return;
     if (bodyBusy) return;
     const stayingOn = stayOnStepRef.current;
     stayOnStepRef.current = null;
     if (stayingOn != null && stayingOn === urlActiveStep) return;
-    if (urlActiveStep != null && urlActiveStep !== currentStepNumber) {
+    const viewsTheStepThatWasCurrent =
+      !samePeriod || urlActiveStep === previousCurrentStep;
+    if (
+      urlActiveStep != null &&
+      urlActiveStep !== currentStepNumber &&
+      viewsTheStepThatWasCurrent
+    ) {
       const path = STEP_PATHS[currentStepNumber];
       if (path != null) router.replaceKeepingScroll(path);
     }

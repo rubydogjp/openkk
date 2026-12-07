@@ -27,6 +27,7 @@ export async function openCliBook(
     ),
     copyFiscalPeriodInto: (fiscalPeriodId, targetPath) =>
       adapter.copyFiscalPeriodInto(fiscalPeriodId, targetPath),
+    readAtOneMoment: (read) => adapter.readAtOneMoment(read),
     close: () => adapter.close(),
   };
 }

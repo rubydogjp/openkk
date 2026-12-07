@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   countDatedOutside,
   hasActiveFiscalPeriodOverlap,
+  holdsTheOpeningOfItsStart,
   isFiscalPeriodUnfinished,
   usualPreClosingTimeOf,
   validateFiscalPeriodDates,
@@ -163,5 +164,23 @@ describe("usualPreClosingTimeOf", () => {
       usualPreClosingTimeOf("2027-03-31"),
       usualPreClosingTimeOf("2026-12-30"),
     ]).toEqual(["翌2月ごろ", "期間が終わったあと", "期間が終わったあと"]);
+  });
+});
+
+describe("holdsTheOpeningOfItsStart", () => {
+  it("holds the start with an opening balance that is not 0 or an asset bought before the start, as the backend refuses a new start then", () => {
+    expect(
+      holdsTheOpeningOfItsStart({ balanceLines: [{ amount: 1 }] }, []),
+    ).toBe(true);
+    expect(
+      holdsTheOpeningOfItsStart({ balanceLines: [] }, [
+        { openingBookValue: 0 },
+      ]),
+    ).toBe(true);
+    expect(
+      holdsTheOpeningOfItsStart({ balanceLines: [{ amount: 0 }] }, [
+        { openingBookValue: null },
+      ]),
+    ).toBe(false);
   });
 });

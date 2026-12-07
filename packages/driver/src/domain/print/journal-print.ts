@@ -75,20 +75,36 @@ export function buildJournalBody(
   }
 
   let pageNumber = 0;
+  const periodEntries = monthGroups.flatMap(([, monthEntries]) => monthEntries);
+  const periodDebitTotal = sideTotal(periodEntries, "debit");
+  const periodCreditTotal = sideTotal(periodEntries, "credit");
   return monthGroups
-    .flatMap(([monthKey, monthEntries]) => {
+    .flatMap(([monthKey, monthEntries], monthIndex) => {
       const monthLabel = formatMonthLabel(monthKey);
       const debitTotal = sideTotal(monthEntries, "debit");
       const creditTotal = sideTotal(monthEntries, "credit");
 
       const pages = packItemsIntoPages(
-        journalPageItems(monthEntries, monthLabel),
+        journalPageItems(
+          monthEntries,
+          monthLabel,
+          monthIndex === monthGroups.length - 1,
+        ),
         ROW_HEIGHT_BUDGET,
       );
       return pages.map((pageRows) => {
         pageNumber += 1;
         const rowsHtml = pageRows
           .map((row, rowIndex) => {
+            if (row.kind === "periodTotal") {
+              return `<tr>
+      <td colspan="3" style="${BAND_CELL_STYLE}">合計</td>
+      <td style="${BAND_CELL_STYLE};text-align:right">${formatAmountOrBlank(periodDebitTotal)}</td>
+      <td colspan="2" style="${BAND_CELL_STYLE}"></td>
+      <td style="${BAND_CELL_STYLE};text-align:right">${formatAmountOrBlank(periodCreditTotal)}</td>
+      <td colspan="2" style="${BAND_CELL_STYLE}"></td>
+    </tr>`;
+            }
             if (row.kind === "total") {
               return `<tr>
       <td colspan="3" style="${BAND_CELL_STYLE}">${monthLabel} 合計</td>
@@ -149,7 +165,7 @@ type JournalPairRow = {
   pairIndex: number;
 };
 
-type JournalRow = JournalPairRow | { kind: "total" };
+type JournalRow = JournalPairRow | { kind: "total" } | { kind: "periodTotal" };
 
 type JournalRowCells = {
   date: string;
@@ -195,6 +211,7 @@ function journalRowHeight(cells: JournalRowCells): number {
 function journalPageItems(
   monthEntries: EntryRecord[],
   monthLabel: string,
+  endsThePeriod: boolean,
 ): PageItem<JournalRow>[] {
   const items: PageItem<JournalRow>[] = monthEntries.flatMap((entry) =>
     entryToVisualPairs(entry).map((pair, pairIndex) => {
@@ -222,6 +239,24 @@ function journalPageItems(
     ),
     keepWithPrevious: true,
   });
+  if (endsThePeriod) {
+    items.push({
+      item: { kind: "periodTotal" },
+      height: estimateRowHeight(
+        [
+          {
+            text: "合計",
+            columnWidth:
+              COLUMN_WIDTHS.date +
+              COLUMN_WIDTHS.debitAccount +
+              COLUMN_WIDTHS.debitSubAccount,
+          },
+        ],
+        ROW_METRICS,
+      ),
+      keepWithPrevious: true,
+    });
+  }
   return items;
 }
 

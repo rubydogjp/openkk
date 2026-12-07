@@ -243,7 +243,11 @@ test.describe("openkk closing flow", () => {
     expect(backupPath).not.toBeNull();
     expect(download.suggestedFilename()).toMatch(/\.openkk$/);
     await expectStep(page, "次の期間へ");
-    await expect(page.getByText("バックアップしました")).toBeVisible();
+    await expect(
+      page.getByText(
+        "バックアップをダウンロードしました。ファイルが保存されたか、ブラウザのダウンロードの一覧で確かめてください",
+      ),
+    ).toBeVisible();
     const [backup, ...others] = await readBackedUpPeriods(backupPath!);
     expect(others).toEqual([]);
     expect(backup?.name).toContain("検証用 2026年分");

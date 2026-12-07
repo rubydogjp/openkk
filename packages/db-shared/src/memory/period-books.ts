@@ -79,7 +79,8 @@ export type BookFileRelation =
       kind: "unreadable_book";
       existing: StoredFiscalPeriodLabel;
       replaceable: boolean;
-    };
+    }
+  | { kind: "overlapping_unreadable_book"; existing: StoredFiscalPeriodLabel };
 
 export type InspectedBookPeriod = {
   fiscalPeriod: FiscalPeriodDbRecord;
@@ -99,6 +100,9 @@ export type BookFileImportProblem =
   "not_a_book" | "newer_version" | "another_user" | "books_changed";
 
 function bookFileImportProblemOf(error: unknown): BookFileImportProblem | null {
+  if (error instanceof BookImportStoppedPartwayError) {
+    return bookFileImportProblemOf(error.failure);
+  }
   if (error instanceof BookFileFormatError) {
     return error.problem === "newer_schema" ? "newer_version" : "not_a_book";
   }
@@ -112,6 +116,30 @@ export class BookOfAnotherUserError extends Error {
     super("the book file holds only fiscal periods of another user");
     this.name = "BookOfAnotherUserError";
   }
+}
+
+export class BookImportStoppedPartwayError extends Error {
+  constructor(
+    readonly fiscalPeriodIdsTakenIn: readonly string[],
+    readonly failure: unknown,
+  ) {
+    super(
+      `the import stopped after ${fiscalPeriodIdsTakenIn.length} fiscal periods were taken in: ${failure instanceof Error ? failure.message : String(failure)}`,
+      { cause: failure },
+    );
+    this.name = "BookImportStoppedPartwayError";
+  }
+}
+
+function stoppedImportOf(
+  error: unknown,
+): { fiscalPeriodIdsTakenIn: readonly string[]; failure: unknown } | null {
+  return error instanceof BookImportStoppedPartwayError
+    ? {
+        fiscalPeriodIdsTakenIn: error.fiscalPeriodIdsTakenIn,
+        failure: error.failure,
+      }
+    : null;
 }
 
 export class BookImportChangedError extends Error {
@@ -148,6 +176,9 @@ export type PeriodBooks = {
     expectations: readonly BookImportExpectation[],
   ): Promise<FiscalPeriodDbRecord[]>;
   problemOf(error: unknown): BookFileImportProblem | null;
+  stoppedImportOf(
+    error: unknown,
+  ): { fiscalPeriodIdsTakenIn: readonly string[]; failure: unknown } | null;
   close(): void;
 };
 
@@ -389,15 +420,39 @@ export async function openPeriodBooks(
     return periods.sort(byCreation);
   }
 
-  async function assertNoOverlapInOtherBooks(
+  function periodsOfUnreadableBooks(): Array<{
+    id: string;
+    archiveStatus: "active";
+    startDate: string;
+    endDate: string;
+  }> {
+    return unreadableBooks.flatMap(
+      ({ fiscalPeriodId, fiscalPeriod, olderCopyOf }) =>
+        fiscalPeriodId == null ||
+        olderCopyOf != null ||
+        fiscalPeriod.startDate == null ||
+        fiscalPeriod.endDate == null
+          ? []
+          : [
+              {
+                id: fiscalPeriodId,
+                archiveStatus: "active" as const,
+                startDate: fiscalPeriod.startDate,
+                endDate: fiscalPeriod.endDate,
+              },
+            ],
+    );
+  }
+
+  async function assertNoOverlapInOtherBooksOrUnreadableOnes(
     userId: string,
     range: DateRange,
     exceptBook: Book | null,
   ): Promise<void> {
-    assertNoOverlappingActiveFiscalPeriod(
-      range,
-      await periodsOfUser(userId, exceptBook),
-    );
+    assertNoOverlappingActiveFiscalPeriod(range, [
+      ...(await periodsOfUser(userId, exceptBook)),
+      ...periodsOfUnreadableBooks(),
+    ]);
   }
 
   async function createBook<Result>(
@@ -479,6 +534,21 @@ export async function openPeriodBooks(
     }
   }
 
+  function unreadableBookOverlapping(
+    period: FiscalPeriodDbRecord,
+    alreadyOverlapping: DateRange | null,
+  ): UnreadableBook | null {
+    if (period.archiveStatus !== "active") return null;
+    const overlapping = periodsOfUnreadableBooks().find(
+      (other) =>
+        other.id !== period.id &&
+        rangesOverlap(other, period) &&
+        (alreadyOverlapping == null ||
+          !rangesOverlap(other, alreadyOverlapping)),
+    );
+    return overlapping == null ? null : unreadableBookOfPeriod(overlapping.id);
+  }
+
   function unreadableBookOfPeriod(
     fiscalPeriodId: string,
   ): UnreadableBook | null {
@@ -513,8 +583,18 @@ export async function openPeriodBooks(
           samePeriod.archiveStatus !== "active" ||
           !rangesOverlap(other, samePeriod),
       );
-      return newlyOverlapping.length > 0
-        ? { kind: "overlapping", existing: newlyOverlapping }
+      if (newlyOverlapping.length > 0) {
+        return { kind: "overlapping", existing: newlyOverlapping };
+      }
+      const newlyOverlappingUnreadable = unreadableBookOverlapping(
+        period,
+        samePeriod.archiveStatus === "active" ? samePeriod : null,
+      );
+      return newlyOverlappingUnreadable != null
+        ? {
+            kind: "overlapping_unreadable_book",
+            existing: newlyOverlappingUnreadable.fiscalPeriod,
+          }
         : {
             kind: "same_period",
             existing: samePeriod,
@@ -524,12 +604,19 @@ export async function openPeriodBooks(
     const unreadable =
       sameBook == null ? unreadableBookOfPeriod(period.id) : null;
     if (others.length === 0) {
-      return unreadable == null
+      if (unreadable != null) {
+        return {
+          kind: "unreadable_book",
+          existing: unreadable.fiscalPeriod,
+          replaceable: unreadable.replaceable,
+        };
+      }
+      const overlappingUnreadable = unreadableBookOverlapping(period, null);
+      return overlappingUnreadable == null
         ? { kind: "new" }
         : {
-            kind: "unreadable_book",
-            existing: unreadable.fiscalPeriod,
-            replaceable: unreadable.replaceable,
+            kind: "overlapping_unreadable_book",
+            existing: overlappingUnreadable.fiscalPeriod,
           };
     }
     const sameDates = others[0]!;
@@ -739,7 +826,11 @@ export async function openPeriodBooks(
           getAll: (userId) => periodsOfUser(userId, null),
           getById: (id) => dbOfPeriod(id).fiscalPeriods.getById(id),
           async create(userId, input) {
-            await assertNoOverlapInOtherBooks(userId, input, null);
+            await assertNoOverlapInOtherBooksOrUnreadableOnes(
+              userId,
+              input,
+              null,
+            );
             return createBook((bookDb) =>
               bookDb.fiscalPeriods.create(userId, input),
             );
@@ -752,7 +843,11 @@ export async function openPeriodBooks(
               input.reversalEntryIds,
               input.carryFixedAssets,
             );
-            await assertNoOverlapInOtherBooks(userId, input, null);
+            await assertNoOverlapInOtherBooksOrUnreadableOnes(
+              userId,
+              input,
+              null,
+            );
             return createBook(async (bookDb) => {
               const created = await bookDb.fiscalPeriods.create(userId, {
                 name: input.name,
@@ -801,7 +896,11 @@ export async function openPeriodBooks(
           applyCarryoverFromArchive: (id, input) =>
             dbOfPeriod(id).fiscalPeriods.applyCarryoverFromArchive(id, input),
           async importArchived(userId, input) {
-            await assertNoOverlapInOtherBooks(userId, input.fiscalPeriod, null);
+            await assertNoOverlapInOtherBooksOrUnreadableOnes(
+              userId,
+              input.fiscalPeriod,
+              null,
+            );
             return createBook((bookDb) =>
               bookDb.fiscalPeriods.importArchived(userId, input),
             );
@@ -819,7 +918,7 @@ export async function openPeriodBooks(
               current != null &&
               (patch.startDate != null || patch.endDate != null)
             ) {
-              await assertNoOverlapInOtherBooks(
+              await assertNoOverlapInOtherBooksOrUnreadableOnes(
                 current.userId,
                 {
                   startDate: patch.startDate ?? current.startDate,
@@ -1003,6 +1102,12 @@ export async function openPeriodBooks(
           }
           imported.push(period.fiscalPeriod);
         }
+      } catch (error) {
+        if (imported.length === 0) throw error;
+        throw new BookImportStoppedPartwayError(
+          imported.map(({ id }) => id),
+          error,
+        );
       } finally {
         notify();
       }
@@ -1075,6 +1180,7 @@ export async function openPeriodBooks(
     importBookFile: (bytes, userId, expectations) =>
       bookOperations.import(bytes, userId, expectations),
     problemOf: bookFileImportProblemOf,
+    stoppedImportOf,
     close() {
       for (const book of books.splice(0)) book.close();
       blank.close();

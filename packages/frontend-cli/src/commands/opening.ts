@@ -233,7 +233,7 @@ function defaultCarryItems(fixedAssetsBeforeTarget: number): CarryItems {
   return { balances: true, fixedAssets: fixedAssetsBeforeTarget === 0 };
 }
 
-function parseCarryItems(input: string | null): CarryItems | null {
+export function parseCarryItems(input: string | null): CarryItems | null {
   if (input == null) return null;
   const names = input.split(",").map((name) => name.trim());
   const unknown = names.filter((name) => !CARRY_ITEMS.has(name));
@@ -404,6 +404,19 @@ function requireOpeningRow(
   if (matching.length > 1) {
     throw cliRefusal(
       `「${name}」は資産と負債・純資産の両方の行にあります。${ASSET_SIDE_LABEL}${SIDE_SEPARATOR}${name}=金額 か ${LIABILITY_AND_EQUITY_SIDE_LABEL}${SIDE_SEPARATOR}${name}=金額 と、側を付けて指定してください。`,
+    );
+  }
+  const onTheOtherSide = sided
+    ? (all.find(
+        (row) =>
+          row.sideLabel !== sideLabel &&
+          (row.label === name ||
+            openingRowDisplayLabel(rows.balanceSheet, row.label) === name),
+      ) ?? null)
+    : null;
+  if (onTheOtherSide != null) {
+    throw cliRefusal(
+      `${sideLabel}の側に「${name}」の行はありません。${onTheOtherSide.sideLabel}${SIDE_SEPARATOR}${name}=金額 と書いてください。`,
     );
   }
   const rowHoldingIt =

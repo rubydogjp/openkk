@@ -281,9 +281,12 @@ describe("importEntriesFromLegacyJson — error handling", () => {
         },
       ],
     });
-    expect(
-      importEntriesFromLegacyJson({ text: json, fiscalPeriodId: "fp-1" }),
-    ).toHaveLength(1);
+    const imported = importEntriesFromLegacyJson({
+      text: json,
+      fiscalPeriodId: "fp-1",
+    });
+    expect(imported).toHaveLength(1);
+    expect(imported[0]?.businessRate).toBe(1);
   });
 
   it("takes the partner and categories from the entry when the lines carry none, as 26.1 wrote them", () => {
@@ -810,6 +813,18 @@ describe("importEntriesFromLegacyCsv", () => {
       fiscalPeriodId: "fp-1",
     });
     expect(imported?.description).toBe("=報酬の入金");
+  });
+
+  it("reads an empty business rate of the previous CSV format as all for the business", () => {
+    const withoutRate = row
+      .replace(',"100,000",', ',"100,000",')
+      .replace(",100,1,対象外,", ",,,対象外,");
+    expect(withoutRate).not.toBe(row);
+    const [imported] = importEntriesFromLegacyCsv({
+      text: `${header}\n${withoutRate}\n`,
+      fiscalPeriodId: "fp-1",
+    });
+    expect(imported?.businessRate).toBe(1);
   });
 
   it("reads every line of a compound entry and undoes the formula protection", () => {

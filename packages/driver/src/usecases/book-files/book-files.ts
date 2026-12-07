@@ -16,6 +16,7 @@ export type OpenkkBookFileState = {
   fileName: string;
   hasUnsavedChanges: boolean;
   lastSavedAt: number | null;
+  lastSavedByDownload: boolean;
   reminderDue: boolean;
 };
 
@@ -25,6 +26,7 @@ export type OpenkkBookImportCase =
   | "new"
   | "same"
   | "changed_outside"
+  | "replaces_unreadable_book"
   | "replaces_app_changes"
   | "file_is_older"
   | "changed_both"

@@ -141,7 +141,14 @@ export async function runCliCommand(
   );
   if (invocation.command === INIT_COMMAND) {
     const existed = files.exists(bookPath);
-    (await books.open(bookPath, "create")).close();
+    try {
+      (await books.open(bookPath, "create")).close();
+    } catch (error) {
+      if (!existed && files.exists(bookPath) && files.size(bookPath) === 0) {
+        files.removeBook(bookPath);
+      }
+      throw error;
+    }
     output.line(
       existed
         ? `帳簿ファイルは作成済みです: ${bookPath}`
@@ -162,8 +169,8 @@ export async function runCliCommand(
     bookPath,
     onlyReadsTheBook(invocation) ? "read" : "write",
   );
-  try {
-    await runCommand({
+  const run = () =>
+    runCommand({
       backend: book.backend,
       bookPath,
       userOption: environment.userOption,
@@ -176,6 +183,8 @@ export async function runCliCommand(
         book.copyFiscalPeriodInto(fiscalPeriodId, targetPath),
       today: environment.today,
     });
+  try {
+    await (onlyReadsTheBook(invocation) ? book.readAtOneMoment(run) : run());
   } finally {
     book.close();
   }

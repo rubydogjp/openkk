@@ -38,7 +38,7 @@ export function startsWithNegativeAmountSign(text: string): boolean {
 }
 
 export const TOO_LARGE_AMOUNT_MESSAGE =
-  "金額や合計が大きすぎます。9,000 兆円未満にしてください。";
+  "金額や合計が大きすぎます。9,007 兆円以下にしてください。";
 
 export function isWholeAmountText(value: string): boolean {
   return WHOLE_AMOUNT_TEXT.test(value.replaceAll(",", "").trim());

@@ -23,6 +23,7 @@ import {
   BACKUP_FAILED_MESSAGE,
   BACKUP_LABEL,
   backupFailureReason,
+  backupResultMessage,
 } from "./backup-notices.js";
 import { bookSaveStatusLabel } from "./book-save-date.js";
 import { SHELL_PALETTE } from "./shell-palette.js";
@@ -69,6 +70,12 @@ export function useShellBookSave(
       setFailure(null);
       void bookFile
         .save()
+        .then((result) => {
+          const message = backupResultMessage(result);
+          if (result === "downloaded" && message != null) {
+            notices.show({ tone: "success", message });
+          }
+        })
         .catch((error: unknown) => {
           console.error("[openkk] book save failed:", error);
           setFailure(shown);

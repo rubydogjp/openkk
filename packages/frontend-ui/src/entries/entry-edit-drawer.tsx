@@ -32,6 +32,7 @@ import {
   type QuickGuideTemplate,
   MAX_ENTRY_LINES,
   formatAmount,
+  isWholeAmountText,
   parseAmount,
 } from "@rubydogjp/openkk-driver";
 import {
@@ -74,6 +75,7 @@ import type {
   EntrySuggestions,
 } from "@rubydogjp/openkk-driver";
 import {
+  WHOLE_AMOUNT_MESSAGE,
   validateEntryAmounts,
   entryRowProblems,
   validateBusinessRate,
@@ -337,6 +339,11 @@ export function EntryEditDrawer(props: {
     (sum, row) => sum + parseAmount(row.creditAmount),
     0,
   );
+  const amountProblem = draft.pairs
+    .flatMap((row) => [row.debitAmount, row.creditAmount])
+    .every(isWholeAmountText)
+    ? null
+    : WHOLE_AMOUNT_MESSAGE;
   const isBalanced =
     Number.isSafeInteger(debitTotal) &&
     Number.isSafeInteger(creditTotal) &&
@@ -384,10 +391,23 @@ export function EntryEditDrawer(props: {
   if (lineCountValidationMessage != null)
     validationMessages.push(lineCountValidationMessage);
   if (!hasDescription) validationMessages.push("摘要を入力してください");
-  if (!allRowsValid)
+  const hasZeroAmountLine = draft.pairs.some((row) =>
+    [row.debitAmount, row.creditAmount].some(
+      (amount) =>
+        amount.trim() !== "" &&
+        isWholeAmountText(amount) &&
+        parseAmount(amount) === 0,
+    ),
+  );
+  if (hasZeroAmountLine) {
+    validationMessages.push(
+      "金額が 0 円の行は保存できません。金額を入れるか、その行を消してください (前の版で入れた 0 円の行も同じです)",
+    );
+  } else if (!allRowsValid) {
     validationMessages.push(
       "入力した行の勘定科目と金額をすべて入力してください",
     );
+  }
   if (!isBalanced && amountValidationMessage == null)
     validationMessages.push(
       `借方金額と貸方金額の合計を一致させてください。差額: ¥${formatAmount(
@@ -925,6 +945,7 @@ export function EntryEditDrawer(props: {
               <BalanceIndicator
                 debitAmount={debitTotal}
                 creditAmount={creditTotal}
+                amountProblem={amountProblem}
               />
             </div>
             <div style={{ display: "flex", gap: 10 }}>

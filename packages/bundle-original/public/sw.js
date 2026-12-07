@@ -57,7 +57,9 @@ const APP_SHELL_URLS = [
   ...APP_SHELL_ROUTES.map((route) => `${route}index.txt`),
   "/manifest.json",
 ];
+const NOT_FOUND_PAGE = "/404.html";
 const OPTIONAL_PRECACHE_URLS = [
+  NOT_FOUND_PAGE,
   "/favicon.ico",
   "/apple-icon.png",
   "/icon.svg",
@@ -463,6 +465,17 @@ async function networkFirst(request) {
     (await readPageIfAvailable(request, readFromAnyCacheIfAvailable));
   if (cached) return cached;
   if (serverFailureResponse != null) return serverFailureResponse;
+  if (request.mode === "navigate") {
+    const notFound =
+      (await readFromCurrentCacheIfAvailable(NOT_FOUND_PAGE)) ??
+      (await readFromAnyCacheIfAvailable(NOT_FOUND_PAGE));
+    if (notFound) {
+      return new Response(notFound.body, {
+        status: 404,
+        headers: notFound.headers,
+      });
+    }
+  }
   throw networkFailure;
 }
 

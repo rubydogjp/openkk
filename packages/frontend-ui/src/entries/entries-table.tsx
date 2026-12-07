@@ -62,14 +62,16 @@ export function EntriesTable(props: {
   activeRecordId: string | null;
   fillHeight: boolean;
   headerTone: "warning" | null;
+  loading: boolean;
 }) {
   const onOpen = props.onOpenEntry;
-  const isEmpty = props.rows.length === 0;
+  const rows = props.loading ? [] : props.rows;
+  const isEmpty = rows.length === 0;
   const { fillHeight } = props;
   const activeRecordId = props.activeRecordId;
   const headerTone = resolveEntriesHeaderTone(props.headerTone);
   const recordHeads = new Map<string, EntryPreviewRow>();
-  for (const row of props.rows) {
+  for (const row of rows) {
     if (!recordHeads.has(row.recordId)) recordHeads.set(row.recordId, row);
   }
   return (
@@ -120,7 +122,7 @@ export function EntriesTable(props: {
           role="table"
           tabIndex={-1}
           aria-label="仕訳"
-          aria-rowcount={props.rows.length + 1}
+          aria-rowcount={rows.length + 1}
           style={{
             minWidth: entriesTableMinimumWidth,
             display: "flex",
@@ -161,12 +163,12 @@ export function EntriesTable(props: {
 
           {!isEmpty ? (
             <>
-              {props.rows.map((row, index) => {
+              {rows.map((row, index) => {
                 const isVirtual = row.virtual != null;
                 const rowClickable = onOpen != null;
                 const isRecordHead =
                   row.isFirstOfRecord ||
-                  row.recordId !== props.rows[index - 1]?.recordId;
+                  row.recordId !== rows[index - 1]?.recordId;
                 const isRepeat = !isRecordHead;
                 const isActive =
                   activeRecordId != null && row.recordId === activeRecordId;
@@ -346,7 +348,14 @@ export function EntriesTable(props: {
         </div>
       </div>
 
-      {isEmpty ? <EntriesEmptyState onAddEntry={props.onAddEntry} /> : null}
+      {isEmpty ? (
+        <EntriesEmptyState
+          title={
+            props.loading ? "読み込んでいます" : "この月の仕訳はまだありません"
+          }
+          onAddEntry={props.loading ? null : props.onAddEntry}
+        />
+      ) : null}
     </div>
   );
 }
@@ -369,7 +378,10 @@ function resolveEntriesHeaderTone(tone: "warning" | null): {
       };
 }
 
-function EntriesEmptyState(props: { onAddEntry: (() => void) | null }) {
+function EntriesEmptyState(props: {
+  title: string;
+  onAddEntry: (() => void) | null;
+}) {
   return (
     <div
       style={{
@@ -409,7 +421,7 @@ function EntriesEmptyState(props: { onAddEntry: (() => void) | null }) {
             color: entryColors.text,
           }}
         >
-          この月の仕訳はまだありません
+          {props.title}
         </div>
         {props.onAddEntry != null ? (
           <button

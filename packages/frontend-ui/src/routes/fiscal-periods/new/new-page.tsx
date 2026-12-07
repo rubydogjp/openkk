@@ -41,6 +41,7 @@ import {
 } from "../../../shared/leave-guard.js";
 import { AskBeforeLeavingOnBack } from "../../../shared/ask-before-leaving-on-back.js";
 import { useMountedRef } from "../../../shared/mounted-ref.js";
+import { useOpenkkNotices } from "../../../shared/notices/notices.js";
 
 export function CreateFiscalPeriodPage() {
   const router = useRouter();
@@ -64,6 +65,7 @@ export function CreateFiscalPeriodPage() {
   const editingLocked = openkkConfig.editingPolicy.locked;
   const { leavePage, dialog: leaveDialog } = useLeavePage();
   const mounted = useMountedRef();
+  const notices = useOpenkkNotices();
 
   const hasUnsavedValues =
     !isCreating &&
@@ -122,15 +124,21 @@ export function CreateFiscalPeriodPage() {
         if (mounted.current) router.push("/steps");
       });
     } catch (error) {
+      const failure = AppError.from(error, {
+        fallbackUserMessage: "期間の作成に失敗しました",
+        fallbackDeveloperMessage:
+          "fiscal-periods/new: createFiscalPeriod failed",
+        statusCode: null,
+      });
+      if (!mounted.current) {
+        notices.show({
+          tone: "danger",
+          message: `「${name}」: ${failure.messageForUser}`,
+        });
+        return;
+      }
       setIsCreating(false);
-      setScreenError(
-        AppError.from(error, {
-          fallbackUserMessage: "期間の作成に失敗しました",
-          fallbackDeveloperMessage:
-            "fiscal-periods/new: createFiscalPeriod failed",
-          statusCode: null,
-        }),
-      );
+      setScreenError(failure);
     } finally {
       release();
     }
@@ -195,7 +203,8 @@ export function CreateFiscalPeriodPage() {
                   end={endDate}
                   onChangeStart={setStartDate}
                   onChangeEnd={setEndDate}
-                  readOnly={editingLocked}
+                  startReadOnly={editingLocked}
+                  endReadOnly={editingLocked}
                 />
                 {editingLocked ? null : (
                   <FormMessageSlot tone="error" id={periodProblemId}>

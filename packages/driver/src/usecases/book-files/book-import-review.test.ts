@@ -64,6 +64,10 @@ describe("reviewBookImport", () => {
       "same_dates",
       "アプリの中の「2026年分」とは別に作られた帳簿です。ファイルを優先して上書きすると、今の帳簿は失われます。",
     ],
+    [
+      "replaces_unreadable_book",
+      "アプリの中の「2026年分」は読めない帳簿です。ファイルを優先して上書きすると、その帳簿は戻せません (残すときは先に、期間の選択の行の「ファイルに保存」をしてください)。",
+    ],
   ] as const)("asks before overwriting: %s", (importCase, message) => {
     expect(
       reviewBookImport([item(importCase, "2026年", existing2026)]),

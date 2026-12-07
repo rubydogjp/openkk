@@ -2,7 +2,11 @@ import type { PlatformKeyValueStorage } from "../../ports/index.js";
 
 export const BOOK_SAVE_REMINDER_INTERVAL_MS = 30 * 24 * 60 * 60 * 1000;
 
-export type BookSaveRecord = { savedAt: number; lastChangedAt: number };
+export type BookSaveRecord = {
+  savedAt: number;
+  lastChangedAt: number;
+  byDownload: boolean;
+};
 
 export type BookSaveRecords = {
   read(fiscalPeriodId: string): BookSaveRecord | null;
@@ -17,9 +21,12 @@ function parseRecord(text: string | null): BookSaveRecord | null {
   try {
     const parsed: unknown = JSON.parse(text);
     if (typeof parsed !== "object" || parsed == null) return null;
-    const { savedAt, lastChangedAt } = parsed as Record<string, unknown>;
+    const { savedAt, lastChangedAt, byDownload } = parsed as Record<
+      string,
+      unknown
+    >;
     return typeof savedAt === "number" && typeof lastChangedAt === "number"
-      ? { savedAt, lastChangedAt }
+      ? { savedAt, lastChangedAt, byDownload: byDownload !== false }
       : null;
   } catch {
     return null;

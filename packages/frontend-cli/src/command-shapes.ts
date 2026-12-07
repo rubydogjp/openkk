@@ -1,5 +1,9 @@
 import { CliUsageError } from "./cli-output.js";
 import type { CliOptions } from "./command-context.js";
+import { requireJournalFileKind } from "./commands/entries.js";
+import { parseCarryItems } from "./commands/opening.js";
+import { assertFiscalPeriodInput } from "./commands/periods.js";
+import { requireReportKind } from "./commands/report.js";
 
 type CliArgumentSlot =
   "fiscalPeriodId" | "importFile" | "zipFile" | "reportKind";
@@ -131,6 +135,73 @@ const COMMAND_SHAPES = new Map<string, CliCommandShape>([
   ["report", shape(["fiscalPeriodId", "reportKind"], ["out"])],
 ]);
 
+const CHECKS_BEFORE_OPENING_THE_BOOK = new Map<
+  string,
+  (positionals: readonly string[], options: CliOptions) => void
+>([
+  [
+    "periods create",
+    (_, options) => {
+      if (
+        options.name == null ||
+        options.start == null ||
+        options.end == null
+      ) {
+        throw new CliUsageError(
+          "periods create には --name と --start と --end が要ります",
+        );
+      }
+      assertFiscalPeriodInput(options.name, options.start, options.end, null);
+    },
+  ],
+  [
+    "entries add",
+    (_, options) => {
+      if (
+        options.date == null ||
+        options.debit == null ||
+        options.credit == null ||
+        options.amount == null ||
+        options.description == null ||
+        options.description.trim() === ""
+      ) {
+        throw new CliUsageError(
+          "entries add には --date と --debit と --credit と --amount と --description が要ります",
+        );
+      }
+    },
+  ],
+  [
+    "entries import",
+    (_, options) => {
+      if (options.format != null) requireJournalFileKind(options.format);
+    },
+  ],
+  [
+    "entries export",
+    (_, options) => {
+      if (options.format != null) requireJournalFileKind(options.format);
+    },
+  ],
+  [
+    "opening carry",
+    (_, options) => {
+      if (options.from == null) {
+        throw new CliUsageError(
+          "引き継ぎ元の帳簿ファイルを --from で指定してください",
+        );
+      }
+      parseCarryItems(options.items);
+    },
+  ],
+  [
+    "report",
+    (positionals) => {
+      requireReportKind(positionals[1] ?? null);
+    },
+  ],
+]);
+
 export function assertCliCommandShape(
   command: string,
   args: readonly string[],
@@ -186,4 +257,6 @@ export function assertCliCommandShape(
       `${OPTION_FLAGS[unusable]} は ${name} では使えません`,
     );
   }
+  const checkBeforeOpening = CHECKS_BEFORE_OPENING_THE_BOOK.get(name) ?? null;
+  if (checkBeforeOpening != null) checkBeforeOpening(positionals, options);
 }

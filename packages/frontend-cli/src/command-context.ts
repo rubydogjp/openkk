@@ -77,6 +77,7 @@ export function readCliOptions(
 export type CliFiles = {
   resolve(target: string): string;
   exists(filePath: string): boolean;
+  isFolder(filePath: string): boolean;
   size(filePath: string): number;
   readBytes(filePath: string): Uint8Array;
   writeText(filePath: string, text: string): void;
@@ -92,6 +93,7 @@ export type CliBook = {
     fiscalPeriodId: string,
     targetPath: string,
   ): Promise<void>;
+  readAtOneMoment<Result>(read: () => Promise<Result>): Promise<Result>;
   close(): void;
 };
 
@@ -213,6 +215,11 @@ export async function openExistingBook(
 ): Promise<CliBook> {
   if (!context.files.exists(filePath)) {
     throw cliRefusal(`帳簿ファイルがありません: ${filePath}`);
+  }
+  if (context.files.isFolder(filePath)) {
+    throw cliRefusal(
+      `帳簿ファイルの場所にフォルダが指定されています: ${filePath}`,
+    );
   }
   return context.books.open(filePath, "read");
 }

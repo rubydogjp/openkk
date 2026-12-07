@@ -277,6 +277,28 @@ describe("print documents", () => {
     expect(html).toContain("100,000");
   });
 
+  it("ends the journal with the totals of the whole period after the last month's totals", () => {
+    const html = buildJournalDocument(
+      [
+        entry({ id: "e-jan", date: "2026-01-15" }),
+        entry({ id: "e-feb", date: "2026-02-15" }),
+      ],
+      FINAL_HEADING,
+    );
+    const bandRows = [
+      ...html.matchAll(/<td colspan="3"[^>]*>([^<]*)<\/td>/g),
+    ].map((match) => match[1]);
+
+    expect(bandRows).toEqual(["2026年1月分 合計", "2026年2月分 合計", "合計"]);
+    expect(tableRowsOf(html).find((cells) => cells[0] === "合計")).toEqual([
+      "合計",
+      "200,000",
+      "",
+      "200,000",
+      "",
+    ]);
+  });
+
   it("renders general ledger balances from supplied entries and opening balances", () => {
     const html = buildGeneralLedgerDocument(
       [entry({})],
@@ -939,6 +961,10 @@ describe("print documents", () => {
       const broughtIn = rows.find((cells) => cells[0] === "前頁より繰越");
       expect(carriedOut != null).toBe(index < pages.length - 1);
       expect(broughtIn != null).toBe(index > 0);
+      if (carriedOut != null) {
+        const lastLineOfThePage = rows[rows.indexOf(carriedOut) - 1]!;
+        expect(carriedOut.slice(-2)).toEqual(lastLineOfThePage.slice(-2));
+      }
       if (broughtIn != null) {
         expect(rows[2]).toEqual(broughtIn);
         const previous = pages[index - 1]!;

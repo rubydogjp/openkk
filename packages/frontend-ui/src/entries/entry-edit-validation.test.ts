@@ -86,9 +86,15 @@ describe("validateEntryAmounts", () => {
     );
   });
 
+  it("takes amounts up to the limit the refusal names, so the message holds", () => {
+    expect(
+      validateEntryAmounts(["9007000000000000"], ["9007000000000000"]),
+    ).toBeNull();
+  });
+
   it("rejects an unsafe line amount", () => {
     expect(validateEntryAmounts(["9007199254740993"], ["1"])).toMatch(
-      /大きすぎます。9,000 兆円未満/,
+      /大きすぎます。9,007 兆円以下/,
     );
   });
 
@@ -96,7 +102,7 @@ describe("validateEntryAmounts", () => {
     const half = "4503599627370496";
 
     expect(validateEntryAmounts([half, half], [half, half])).toMatch(
-      /大きすぎます。9,000 兆円未満/,
+      /大きすぎます。9,007 兆円以下/,
     );
   });
 });

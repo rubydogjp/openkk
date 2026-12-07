@@ -529,6 +529,30 @@ describe("carryover calculations", () => {
     ]);
   });
 
+  it("pairs a balance line only with profit and loss lines on the other side, skipping one on the same side", () => {
+    const record = entry([
+      line("credit", "acct_misc_income", 3_000),
+      line("debit", "acct_communication", 10_000),
+      line("credit", "acct_accrued_expense", 7_000),
+    ]);
+    const journals = buildCarryoverOpeningJournals({
+      masterSetId: "jp-2026",
+      entries: [record],
+      startDate: "2027-01-01",
+    });
+    expect(journals).toHaveLength(1);
+    expect(
+      journals[0]!.lines.map((item) => [
+        item.side,
+        item.bookAccountId,
+        item.amount,
+      ]),
+    ).toEqual([
+      ["debit", "acct_accrued_expense", 7_000],
+      ["credit", "acct_communication", 7_000],
+    ]);
+  });
+
   it.each([
     ["acct_cash", "acct_sales"],
     ["acct_receivable", "acct_sales"],

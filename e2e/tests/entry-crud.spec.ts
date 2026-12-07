@@ -265,6 +265,62 @@ test.describe("entry CRUD", () => {
     );
   });
 
+  test("takes the only category the typed text narrows to, by Enter or by saving, instead of keeping the text as a custom one", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "追加" }).click();
+    const drawer = page.getByRole("dialog", { name: "仕訳の新規作成" });
+    await drawer.getByLabel("摘要").fill("区分を絞って選ぶ");
+    await drawer.getByLabel("借方金額").first().fill("1000");
+    await drawer.getByLabel("貸方金額").last().fill("1000");
+
+    await suggestionButton(drawer, "税区分").click();
+    const taxPopup = drawer.getByRole("dialog", {
+      name: "税区分",
+      exact: true,
+    });
+    await taxPopup.getByRole("textbox").fill("課税10");
+    await expect(taxPopup).toContainText("確定すると「課税 10%」になります");
+    await taxPopup.getByRole("textbox").press("Enter");
+    await expect(suggestionButton(drawer, "税区分")).toHaveText("課税 10%");
+    await suggestionButton(drawer, "事業区分").click();
+    await drawer
+      .getByRole("dialog", { name: "事業区分", exact: true })
+      .getByRole("textbox")
+      .fill("サービス");
+    await drawer.getByRole("button", { name: "作成", exact: true }).click();
+    await expect(drawer).not.toBeVisible({ timeout: 5_000 });
+
+    await page
+      .getByRole("row", { name: /区分を絞って選ぶ/ })
+      .first()
+      .click();
+    const reopened = page.getByRole("dialog", { name: "仕訳の編集" });
+    await expect(suggestionButton(reopened, "税区分")).toHaveText("課税 10%");
+    await expect(suggestionButton(reopened, "事業区分")).toHaveText(
+      "第5種（サービス業等）",
+    );
+  });
+
+  test("does not show a rounded balance for an amount it will not save", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "追加" }).click();
+    const drawer = page.getByRole("dialog", { name: "仕訳の新規作成" });
+
+    for (const amount of ["1.5", "-500"]) {
+      await drawer.getByLabel("借方金額").first().fill(amount);
+      await drawer.getByLabel("貸方金額").last().fill(amount);
+      await expect(drawer).toContainText(
+        "金額は 1 以上の整数で入力してください",
+      );
+      await expect(drawer).not.toContainText("貸借一致");
+    }
+    await drawer.getByLabel("借方金額").first().fill("1500");
+    await drawer.getByLabel("貸方金額").last().fill("1500");
+    await expect(drawer).toContainText("貸借一致 ¥1,500");
+  });
+
   test("shows the checks one at a time with the count of the rest, and keeps the same room under the fields with or without them", async ({
     page,
   }) => {

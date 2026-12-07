@@ -41,6 +41,12 @@ import {
   StepUnavailableNotice,
 } from "../step-ui.js";
 import { isDayBefore, reversalCandidateLabel } from "./opening-bs-carryover.js";
+import { useUnsavedPageInput } from "../../shared/leave-guard.js";
+import { useRouter } from "../../routing/routing.js";
+import { backupResultMessage } from "../../shell/backup-notices.js";
+import { useMountedRef } from "../../shared/mounted-ref.js";
+import { useOpenkkNotices } from "../../shared/notices/notices.js";
+import { AskBeforeLeavingOnBack } from "../../shared/ask-before-leaving-on-back.js";
 
 type CarryOptions = {
   bs: boolean;
@@ -78,6 +84,9 @@ export function NextFiscalPeriodBody({
   onLandOnStepWhenOpened: (fiscalPeriodId: string, stepNo: number) => void;
 }) {
   const config = useOpenkkConfig();
+  const router = useRouter();
+  const mounted = useMountedRef();
+  const notices = useOpenkkNotices();
   const nextPeriodFooter = useOpenkkCallout("stepNextFiscalPeriodFooter");
   const appState = useOpenkkAppState();
   const bookFiles = useOpenkkBookFiles();
@@ -116,6 +125,20 @@ export function NextFiscalPeriodBody({
   });
   const createError =
     createFailure?.inputs === createInputs ? createFailure.error : null;
+  const hasUnsavedNextInputs =
+    currentFiscalPeriod != null &&
+    currentFiscalPeriod.phase === "post_closing" &&
+    findCreatedNextFiscalPeriod(currentFiscalPeriod, appState.fiscalPeriods) ==
+      null &&
+    createInputs !==
+      JSON.stringify({
+        name: suggested.name,
+        startDate: suggested.startDate,
+        endDate: suggested.endDate,
+        carries: DEFAULT_CARRIES,
+        reversalEntryIds: [],
+      });
+  useUnsavedPageInput(() => hasUnsavedNextInputs && !isCreating);
 
   useEffect(() => {
     if (currentFiscalPeriod == null) return;
@@ -214,6 +237,9 @@ export function NextFiscalPeriodBody({
     if (release == null) return;
     setIsCreating(true);
     try {
+      await new Promise<void>((resolve) => {
+        router.leaveBackStep(resolve);
+      });
       await appState.createNextFiscalPeriod({
         sourceFiscalPeriodId: currentFiscalPeriod.id,
         name,
@@ -225,15 +251,20 @@ export function NextFiscalPeriodBody({
       });
       setCreateFailure(null);
     } catch (error) {
-      setCreateFailure({
-        error: AppError.from(error, {
-          fallbackUserMessage: "次の期間の作成に失敗しました",
-          fallbackDeveloperMessage:
-            "steps/next-fiscal-period: createNextFiscalPeriod failed",
-          statusCode: null,
-        }),
-        inputs: createInputs,
+      const failure = AppError.from(error, {
+        fallbackUserMessage: "次の期間の作成に失敗しました",
+        fallbackDeveloperMessage:
+          "steps/next-fiscal-period: createNextFiscalPeriod failed",
+        statusCode: null,
       });
+      if (!mounted.current) {
+        notices.show({
+          tone: "danger",
+          message: `「${name}」: ${failure.messageForUser}`,
+        });
+        return;
+      }
+      setCreateFailure({ error: failure, inputs: createInputs });
     } finally {
       setIsCreating(false);
       release();
@@ -250,7 +281,7 @@ export function NextFiscalPeriodBody({
     setIsSavingBackup(true);
     try {
       const result = await bookFiles.save(currentFiscalPeriod.id);
-      setBackupMessage(result === "saved" ? "バックアップしました" : null);
+      setBackupMessage(backupResultMessage(result));
       setScreenError(null);
     } catch (error) {
       setScreenError(
@@ -271,6 +302,7 @@ export function NextFiscalPeriodBody({
     <>
       <FormStyles />
       <CheckboxStyles />
+      {hasUnsavedNextInputs && !isCreating ? <AskBeforeLeavingOnBack /> : null}
 
       {!canEnterPage ? (
         <StepUnavailableNotice editingPolicy={config.editingPolicy} />
@@ -312,7 +344,8 @@ export function NextFiscalPeriodBody({
                   onChangeEnd={(value) => {
                     if (canEditNext) setEndDate(value);
                   }}
-                  readOnly={!canEditNext}
+                  startReadOnly={!canEditNext}
+                  endReadOnly={!canEditNext}
                 />
                 {canEnterPage ? (
                   <FormMessageSlot

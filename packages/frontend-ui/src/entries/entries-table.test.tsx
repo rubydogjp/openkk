@@ -50,11 +50,36 @@ function render(rows: EntryPreviewRow[]): string {
       activeRecordId={null}
       fillHeight={false}
       headerTone={null}
+      loading={false}
+    />,
+  );
+}
+
+function renderLoading(rows: EntryPreviewRow[]): string {
+  return renderToStaticMarkup(
+    <EntriesTable
+      rows={rows}
+      onOpenEntry={() => {}}
+      onAddEntry={() => {}}
+      tableRef={null}
+      activeRecordId={null}
+      fillHeight={false}
+      headerTone={null}
+      loading
     />,
   );
 }
 
 describe("EntriesTable", () => {
+  it("tells that it is loading, not that the month has no entries, and shows no rows until the records of the period are loaded", () => {
+    const html = renderLoading([previewRow(0, {}), previewRow(1, {})]);
+
+    expect(html).toContain("読み込んでいます");
+    expect(html).not.toContain("この月の仕訳はまだありません");
+    expect(html).not.toContain("最初の仕訳を作成");
+    expect(html).not.toContain("文具の購入");
+  });
+
   it("is a table of rows and cells with column headers", () => {
     const html = render([previewRow(0, {})]);
     expect(html).toContain('role="table"');

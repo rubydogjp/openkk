@@ -1731,6 +1731,52 @@ export function runDbPortConformance(
       expect(await db.entries.getAll(period.id)).toEqual(before);
     });
 
+    it("refuses a batch that removes or changes an entry of another period, leaving that entry as it was", async () => {
+      const db = await makeDb();
+      const period = await createTestFiscalPeriod(db);
+      const other = await db.fiscalPeriods.create("user-1", {
+        name: "Next period",
+        startDate: "2027-01-01",
+        endDate: "2027-12-31",
+      });
+      await db.fiscalPeriods.start(other.id);
+      const ofTheOtherPeriod = await db.entries.create("user-1", other.id, {
+        date: "2027-03-01",
+        description: "another period",
+        businessRate: 1,
+        lines: [testEntryLine, testCreditEntryLine],
+        localId: null,
+      });
+
+      await expect(
+        db.entries.applyChanges("user-1", period.id, {
+          updates: [],
+          creates: [],
+          removeIds: [ofTheOtherPeriod.id],
+        }),
+      ).rejects.toMatchObject({ statusCode: 404 });
+      await expect(
+        db.entries.applyChanges("user-1", period.id, {
+          updates: [
+            {
+              id: ofTheOtherPeriod.id,
+              input: {
+                date: "2026-03-01",
+                description: "moved",
+                businessRate: 1,
+                lines: [testEntryLine, testCreditEntryLine],
+                localId: null,
+              },
+            },
+          ],
+          creates: [],
+          removeIds: [],
+        }),
+      ).rejects.toMatchObject({ statusCode: 404 });
+
+      expect(await db.entries.getAll(other.id)).toEqual([ofTheOtherPeriod]);
+    });
+
     it("rejects an invalid import batch atomically", async () => {
       const db = await makeDb();
       const period = await createTestFiscalPeriod(db);

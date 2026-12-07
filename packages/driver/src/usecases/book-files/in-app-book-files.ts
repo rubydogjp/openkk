@@ -78,6 +78,7 @@ function sameState(left: OpenkkBookFileState, right: OpenkkBookFileState) {
     left.fileName === right.fileName &&
     left.hasUnsavedChanges === right.hasUnsavedChanges &&
     left.lastSavedAt === right.lastSavedAt &&
+    left.lastSavedByDownload === right.lastSavedByDownload &&
     left.reminderDue === right.reminderDue
   );
 }
@@ -133,7 +134,10 @@ export function createInAppBookFiles(
 
   function itemOf(period: OpenkkInAppBookInFile): OpenkkBookImportItem {
     const { relation } = period;
-    if (relation.kind === "unreadable_book") {
+    if (
+      relation.kind === "unreadable_book" ||
+      relation.kind === "overlapping_unreadable_book"
+    ) {
       return {
         fiscalPeriodId: period.fiscalPeriod.id,
         fiscalPeriodName: period.fiscalPeriod.name,
@@ -210,6 +214,7 @@ export function createInAppBookFiles(
         fileName: bookFileNameOf(fiscalPeriod.name),
         hasUnsavedChanges,
         lastSavedAt: record?.savedAt ?? null,
+        lastSavedByDownload: record?.byDownload ?? false,
         reminderDue:
           hasUnsavedChanges &&
           now -
@@ -250,9 +255,10 @@ export function createInAppBookFiles(
       records.write(fiscalPeriodId, {
         savedAt: options.now(),
         lastChangedAt: exported.lastChangedAt,
+        byDownload: result === "downloaded",
       });
       notify();
-      return "saved";
+      return result;
     },
     async inspect(bytes) {
       let legacySplit: LegacyDatabaseFileSplit | null;
@@ -301,7 +307,11 @@ export function createInAppBookFiles(
             for (const [fiscalPeriodId, before] of lastChangedBefore) {
               const lastChangedAt = books.lastChangedAt(fiscalPeriodId);
               if (lastChangedAt == null || lastChangedAt === before) continue;
-              records.write(fiscalPeriodId, { savedAt, lastChangedAt });
+              records.write(fiscalPeriodId, {
+                savedAt,
+                lastChangedAt,
+                byDownload: false,
+              });
             }
           };
           let imported;
@@ -314,24 +324,20 @@ export function createInAppBookFiles(
           } catch (error) {
             rememberWhatTheFileHolds();
             notify();
+            const stopped = books.stoppedImportOf(error);
+            if (stopped == null) throw bookFileError(books, error);
             const stoppedAt = incoming.find(
               ({ fiscalPeriod }) =>
-                books.lastChangedAt(fiscalPeriod.id) ===
-                lastChangedBefore.get(fiscalPeriod.id),
+                !stopped.fiscalPeriodIdsTakenIn.includes(fiscalPeriod.id),
             );
-            const importedCount = incoming.filter(
-              ({ fiscalPeriod }) =>
-                books.lastChangedAt(fiscalPeriod.id) !==
-                lastChangedBefore.get(fiscalPeriod.id),
-            ).length;
-            if (importedCount === 0 || stoppedAt == null) {
-              throw bookFileError(books, error);
+            if (stoppedAt == null) {
+              throw bookFileError(books, stopped.failure);
             }
             throw new OpenkkBookImportStoppedError(
-              importedCount,
+              stopped.fiscalPeriodIdsTakenIn.length,
               incoming.length,
               stoppedAt.fiscalPeriod.name,
-              bookFileError(books, error),
+              bookFileError(books, stopped.failure),
             );
           }
           rememberWhatTheFileHolds();

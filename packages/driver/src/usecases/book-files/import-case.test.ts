@@ -184,7 +184,7 @@ describe("bookImportCase", () => {
   });
 
   it.each([
-    [true, "changed_outside"],
+    [true, "replaces_unreadable_book"],
     [false, "held_by_newer_version"],
   ] as const)(
     "asks to overwrite a book the app could not read only when it may be replaced, and says when a newer version wrote it (%s)",
@@ -209,4 +209,24 @@ describe("bookImportCase", () => {
       ).toBe(expected);
     },
   );
+
+  it("refuses a book on the dates of a period in a book the app could not read, as one on the dates of another period", () => {
+    expect(
+      bookImportCase(
+        {
+          holdsTheSameRecordsAsTheApp: false,
+          lastChangedAt: 1,
+          relation: {
+            kind: "overlapping_unreadable_book",
+            existing: {
+              name: "2026年分",
+              startDate: "2026-01-01",
+              endDate: "2026-12-31",
+            },
+          },
+        },
+        null,
+      ),
+    ).toBe("overlapping");
+  });
 });

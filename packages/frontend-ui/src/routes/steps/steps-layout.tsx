@@ -40,7 +40,13 @@ function StepsStepperHost() {
   if (currentFiscalPeriod == null) {
     return (
       <section style={{ padding: 24 }}>
-        <div style={{ color: palette.textLabel }}>期間を選択してください</div>
+        <div style={{ color: palette.textLabel }}>
+          {!appState.fiscalPeriodsLoaded
+            ? "期間を読み込んでいます"
+            : appState.fiscalPeriodLoadError != null
+              ? "期間を読み込めませんでした。画面を再読み込みしてください。"
+              : "期間を選択してください"}
+        </div>
       </section>
     );
   }

@@ -21,19 +21,26 @@ export async function runInTransaction<Result>(
     try {
       await db.exec("ROLLBACK");
     } catch (rollbackError) {
-      if (
-        rollbackError instanceof Error &&
-        ALREADY_ROLLED_BACK_BY_SQLITE.test(rollbackError.message)
-      ) {
-        throw operationError;
-      }
-      throw transactionRollbackError(operationError, rollbackError);
+      throw errorOfAFailedRollback(operationError, rollbackError);
     }
     throw operationError;
   }
 }
 
-export function transactionRollbackError(
+export function errorOfAFailedRollback(
+  operationError: unknown,
+  rollbackError: unknown,
+): unknown {
+  if (
+    rollbackError instanceof Error &&
+    ALREADY_ROLLED_BACK_BY_SQLITE.test(rollbackError.message)
+  ) {
+    return operationError;
+  }
+  return transactionRollbackError(operationError, rollbackError);
+}
+
+function transactionRollbackError(
   operationError: unknown,
   rollbackError: unknown,
 ): AggregateError {

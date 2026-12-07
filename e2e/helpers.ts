@@ -81,6 +81,14 @@ export async function startApp(page: Page) {
   await skipStorageNotice(page);
   await page.goto("/");
   await waitUntilBootPhase(page, "ready");
+  await waitUntilMovedFromTheStartPage(page);
+}
+
+export async function waitUntilMovedFromTheStartPage(page: Page) {
+  await expect(page).toHaveURL(
+    /\/(?:fiscal-periods|steps\/[a-z-]+)\/?(?:[?#].*)?$/,
+    { timeout: 15_000 },
+  );
 }
 
 export async function waitUntilBooksStored(page: Page) {

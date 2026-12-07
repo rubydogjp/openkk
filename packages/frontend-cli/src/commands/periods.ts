@@ -6,6 +6,8 @@ import {
   LEGACY_PURGED_PERIOD_LABEL,
   carryOverFromBackend,
   countDatedOutside,
+  holdsTheOpeningOfItsStart,
+  START_DATE_HELD_BY_OPENING_NOTICE,
   validateFiscalPeriodDates,
 } from "@rubydogjp/openkk-driver";
 import type { FiscalPeriodApiRecord } from "@rubydogjp/openkk-driver";
@@ -90,6 +92,16 @@ export async function runPeriodsCommand(
       const startDate = options.start ?? period.startDate;
       const endDate = options.end ?? period.endDate;
       assertFiscalPeriodInput(name, startDate, endDate, period);
+      if (startDate !== period.startDate) {
+        const fixedAssets = await backend.fixedAssets.getAll(period.id);
+        if (holdsTheOpeningOfItsStart(period.opening, fixedAssets)) {
+          throw cliRefusal(
+            fixedAssets.some((asset) => asset.openingBookValue !== null)
+              ? START_DATE_HELD_BY_OPENING_NOTICE
+              : `期首の残高があるため、開始日は変えられません (今の開始日の時点の値です)。終了日は変えられます。別の開始日にするときは、opening set ${period.id} --yes で期首のBSを空にしてから開始日を変え、新しい開始日の時点の残高を入れ直してください。`,
+          );
+        }
+      }
       const reversalsOutside = countDatedOutside(period.opening.journals, {
         startDate,
         endDate,
@@ -163,14 +175,14 @@ export async function runPeriodsCommand(
       const reversalCandidates = await countReversalCandidates(backend, source);
       if (options.out != null) {
         const bookPath = input.files.resolve(options.out);
-        await writeNewBook(input, bookPath, async (book) => {
+        const carriedOver = isReadyForCarryover(source);
+        const period = await writeNewBook(input, bookPath, async (book) => {
           const created = await book.backend.fiscalPeriods.create({
             name,
             startDate,
             endDate,
           });
-          const carriedOver = isReadyForCarryover(source);
-          const period = carriedOver
+          return carriedOver
             ? await carryOverFromBackend(
                 backend,
                 source,
@@ -179,25 +191,25 @@ export async function runPeriodsCommand(
                 input.today(),
               )
             : created;
-          if (options.json) {
-            output.json({
-              file: bookPath,
-              fiscalPeriod: period,
-              carriedOver,
-              reversalCandidates,
-            });
-            return;
-          }
-          output.line(
-            `次の期間のファイルを作りました: ${bookPath}  ${formatPeriodRow(period)}`,
-          );
-          if (carriedOver) tellReversalCandidates(output, reversalCandidates);
-          output.line(
-            carriedOver
-              ? "期首のBSと固定資産を引き継ぎました"
-              : `${source.name} はまだ本締めと書類の受け取りを終えていないので、引き継いでいません。終えたら openkk --file ${shellQuoted(bookPath)}${input.userOption == null ? "" : ` --user ${shellQuoted(input.userOption)}`} opening carry ${period.id} --from ${shellQuoted(input.bookPath)} --from-period ${source.id} で引き継げます。`,
-          );
         });
+        if (options.json) {
+          output.json({
+            file: bookPath,
+            fiscalPeriod: period,
+            carriedOver,
+            reversalCandidates,
+          });
+          return;
+        }
+        output.line(
+          `次の期間のファイルを作りました: ${bookPath}  ${formatPeriodRow(period)}`,
+        );
+        if (carriedOver) tellReversalCandidates(output, reversalCandidates);
+        output.line(
+          carriedOver
+            ? "期首のBSと固定資産を引き継ぎました"
+            : `${source.name} はまだ本締めと書類の受け取りを終えていないので、引き継いでいません。終えたら openkk --file ${shellQuoted(bookPath)}${input.userOption == null ? "" : ` --user ${shellQuoted(input.userOption)}`} opening carry ${period.id} --from ${shellQuoted(input.bookPath)} --from-period ${source.id} で引き継げます。`,
+        );
         return;
       }
       const created = await backend.fiscalPeriods.createNext({
@@ -248,7 +260,7 @@ export async function runPeriodsCommand(
   }
 }
 
-function assertFiscalPeriodInput(
+export function assertFiscalPeriodInput(
   name: string,
   startDate: string,
   endDate: string,

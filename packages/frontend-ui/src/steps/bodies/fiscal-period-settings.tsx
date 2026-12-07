@@ -6,11 +6,17 @@ import {
   countDatedOutside,
   AppError,
   hasActiveFiscalPeriodOverlap,
+  holdsTheOpeningOfItsStart,
+  START_DATE_HELD_BY_OPENING_NOTICE,
   validateFiscalPeriodDates,
 } from "@rubydogjp/openkk-driver";
 import { AppErrorText } from "../../shared/app-error-text.js";
 import { FISCAL_PERIOD_PICKER_PATH } from "../../shell/shell-paths.js";
-import { useOpenkkAppState, useOpenkkConfig } from "../../bindings/index.js";
+import {
+  useOpenkkAppState,
+  useOpenkkAssist,
+  useOpenkkConfig,
+} from "../../bindings/index.js";
 import { palette } from "../../shared/design-tokens.js";
 import { useConfirmDialog } from "../../shared/confirm-dialog.js";
 import { ExclusiveActionLock } from "../../shared/exclusive-action-lock.js";
@@ -34,6 +40,7 @@ import { MasterSetRow } from "./master-set-row.js";
 import { useUnsavedPageInput } from "../../shared/leave-guard.js";
 import { AskBeforeLeavingOnBack } from "../../shared/ask-before-leaving-on-back.js";
 import { useMountedRef } from "../../shared/mounted-ref.js";
+import { useOpenkkNotices } from "../../shared/notices/notices.js";
 
 const OPENING_BS_STEP = 2;
 
@@ -46,13 +53,14 @@ export function FiscalPeriodSettingsBody({
 }) {
   const router = useRouter();
   const appState = useOpenkkAppState();
+  const assist = useOpenkkAssist();
   const config = useOpenkkConfig();
   const editingLocked = config.editingPolicy.locked;
   const { confirm, dialog } = useConfirmDialog();
   const currentFiscalPeriod = appState.currentFiscalPeriod;
 
   const [name, setName] = useState(currentFiscalPeriod?.name ?? "");
-  const [startDate, setStartDate] = useState(
+  const [editedStartDate, setStartDate] = useState(
     currentFiscalPeriod?.startDate ?? "",
   );
   const [endDate, setEndDate] = useState(currentFiscalPeriod?.endDate ?? "");
@@ -61,6 +69,7 @@ export function FiscalPeriodSettingsBody({
   const [isDiscarding, setIsDiscarding] = useState(false);
   const startLock = useRef(new ExclusiveActionLock());
   const mounted = useMountedRef();
+  const notices = useOpenkkNotices();
 
   useEffect(() => {
     setName(currentFiscalPeriod?.name ?? "");
@@ -69,13 +78,26 @@ export function FiscalPeriodSettingsBody({
     setScreenError(null);
   }, [currentFiscalPeriod?.id]);
 
+  const startHeldByOpening =
+    currentFiscalPeriod != null &&
+    holdsTheOpeningOfItsStart(
+      currentFiscalPeriod.opening,
+      assist.areFixedAssetsLoaded(currentFiscalPeriod.id)
+        ? assist.listFixedAssets(currentFiscalPeriod.id)
+        : [],
+    );
+  const startDate =
+    startHeldByOpening && currentFiscalPeriod != null
+      ? currentFiscalPeriod.startDate
+      : editedStartDate;
+
   const hasUnsavedSettings =
     currentFiscalPeriod != null &&
     currentFiscalPeriod.phase === "pre_opening" &&
     (name !== currentFiscalPeriod.name ||
       startDate !== currentFiscalPeriod.startDate ||
       endDate !== currentFiscalPeriod.endDate);
-  useUnsavedPageInput(() => hasUnsavedSettings);
+  useUnsavedPageInput(() => hasUnsavedSettings && !isStarting);
 
   const dateValidation = useMemo(
     () =>
@@ -157,22 +179,27 @@ export function FiscalPeriodSettingsBody({
         { name, startDate, endDate },
       );
       if (!updated) return;
-      onStayOnShownStep(true);
+      if (mounted.current) onStayOnShownStep(true);
       await appState.startFiscalPeriod(currentFiscalPeriod.id);
       setScreenError(null);
       router.leaveBackStep(() => {
         if (mounted.current) onSwitchToStep(OPENING_BS_STEP);
       });
     } catch (error) {
+      const failure = AppError.from(error, {
+        fallbackUserMessage: "期間の開始に失敗しました",
+        fallbackDeveloperMessage: "steps/fiscal-period-settings: start failed",
+        statusCode: null,
+      });
+      if (!mounted.current) {
+        notices.show({
+          tone: "danger",
+          message: `「${currentFiscalPeriod.name}」: ${failure.messageForUser}`,
+        });
+        return;
+      }
       onStayOnShownStep(false);
-      setScreenError(
-        AppError.from(error, {
-          fallbackUserMessage: "期間の開始に失敗しました",
-          fallbackDeveloperMessage:
-            "steps/fiscal-period-settings: start failed",
-          statusCode: null,
-        }),
-      );
+      setScreenError(failure);
     } finally {
       setIsStarting(false);
       release();
@@ -245,7 +272,8 @@ export function FiscalPeriodSettingsBody({
                 end={endDate}
                 onChangeStart={setStartDate}
                 onChangeEnd={setEndDate}
-                readOnly={isReadOnly}
+                startReadOnly={isReadOnly || startHeldByOpening}
+                endReadOnly={isReadOnly}
               />
               {isReadOnly ? null : (
                 <FormMessageSlot tone="error" id={periodProblemId}>
@@ -261,9 +289,11 @@ export function FiscalPeriodSettingsBody({
             </>
           }
           hint={
-            lockMessage == null
-              ? "開始するまでの間、名称と期間を変更できます。"
-              : null
+            lockMessage != null
+              ? null
+              : startHeldByOpening
+                ? START_DATE_HELD_BY_OPENING_NOTICE
+                : "開始するまでの間、名称と期間を変更できます。"
           }
         />
         <StepFormRow

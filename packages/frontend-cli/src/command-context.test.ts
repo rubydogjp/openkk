@@ -12,6 +12,7 @@ function contextWithFilesOf(sizeOfTheCopy: number) {
   const files: CliCommandContext["files"] = {
     resolve: (target) => target,
     exists: (filePath) => present.has(filePath),
+    isFolder: () => false,
     size: () => sizeOfTheCopy,
     readBytes: () => new Uint8Array(),
     writeText: () => {},

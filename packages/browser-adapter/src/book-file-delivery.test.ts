@@ -114,7 +114,7 @@ describe("deliverBookFile", () => {
 
     const result = await deliverBookFile(BOOK_BYTES, BOOK_NAME);
 
-    expect(result).toBe("saved");
+    expect(result).toBe("downloaded");
     expect(browserFiles.save).toHaveBeenCalledWith(
       BOOK_BYTES,
       BOOK_NAME,
@@ -133,7 +133,7 @@ describe("deliverBookFile", () => {
 
     const result = await deliverBookFile(BOOK_BYTES, BOOK_NAME);
 
-    expect(result).toBe("saved");
+    expect(result).toBe("downloaded");
     expect(browserFiles.save).toHaveBeenCalledOnce();
   });
 
@@ -175,7 +175,7 @@ describe("deliverBookFile", () => {
 
     const result = await deliverBookFile(BOOK_BYTES, BOOK_NAME);
 
-    expect(result).toBe("saved");
+    expect(result).toBe("downloaded");
     expect(browserFiles.save).toHaveBeenCalledOnce();
   });
 });

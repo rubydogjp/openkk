@@ -19,7 +19,7 @@ export interface PlatformKeyValueStorage {
   removeItem(key: string): void;
 }
 
-export type PlatformFileSaveResult = "saved" | "cancelled";
+export type PlatformFileSaveResult = "saved" | "downloaded" | "cancelled";
 
 export interface PlatformFiles {
   save(bytes: Uint8Array, filename: string, mimeType: string): void;

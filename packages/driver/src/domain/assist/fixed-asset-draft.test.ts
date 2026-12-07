@@ -357,7 +357,7 @@ describe("validateFixedAssetDraft", () => {
 
   it("rejects unsafe monetary values and excessive useful lives", () => {
     expect(validate(draft({ acquisitionCost: "9007199254740993" }))).toMatch(
-      /9,000 兆円未満/,
+      /9,007 兆円以下/,
     );
     expect(validate(draft({ usefulLife: 101 }))).toMatch(/2〜100 年/);
   });

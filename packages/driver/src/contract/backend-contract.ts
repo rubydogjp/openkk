@@ -686,6 +686,64 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
     );
   }),
 
+  contractCase(
+    "refuses new dates or a next period that would overlap another period, and new dates that leave an entry outside",
+    async (backend) => {
+      const master = await loadLatestJournalMaster(backend);
+      const source = await closedPeriod(backend, PERIOD_2026, null);
+      const next = await backend.fiscalPeriods.create(PERIOD_2027);
+      await backend.entries.applyChanges(next.id, {
+        updates: [],
+        creates: [
+          pairEntry(master, {
+            date: "2027-10-15",
+            description: "開始前に足した売上",
+            debit: CASH,
+            credit: SALES,
+            amount: 100,
+            localId: null,
+          }),
+        ],
+        removeIds: [],
+      });
+
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.fiscalPeriods.patch(next.id, {
+          startDate: "2026-12-01",
+          endDate: "2027-11-30",
+        }),
+        "new dates overlapping another active period are refused",
+      );
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.fiscalPeriods.patch(next.id, { endDate: "2027-09-30" }),
+        "new dates that leave an entry outside the period are refused",
+      );
+      const kept = await storedPeriod(backend, next.id);
+      check(
+        kept.startDate === PERIOD_2027.startDate &&
+          kept.endDate === PERIOD_2027.endDate,
+        "the refused dates leave the period as it was",
+      );
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.fiscalPeriods.createNext({
+          sourceFiscalPeriodId: source.id,
+          ...PERIOD_2027,
+          carryBalances: true,
+          reversalEntryIds: [],
+          carryFixedAssets: false,
+        }),
+        "a next period overlapping an active period is refused",
+      );
+      check(
+        (await backend.fiscalPeriods.getAll()).length === 2,
+        "the refused next period is not made",
+      );
+    },
+  ),
+
   contractCase("answers 404 for a missing fiscal period", async (backend) => {
     await checkRejectedWith(
       HTTP_NOT_FOUND,
@@ -865,9 +923,21 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         period.id,
         entryWith("あ".repeat(MAX_TEXT_FIELD_LENGTH)),
       );
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.entries.create(
+          period.id,
+          entryWith("😀".repeat(MAX_TEXT_FIELD_LENGTH / 2 + 1)),
+        ),
+        "a description longer than the limit counted in UTF-16 units is refused",
+      );
+      await backend.entries.create(
+        period.id,
+        entryWith("😀".repeat(MAX_TEXT_FIELD_LENGTH / 2)),
+      );
       check(
-        (await backend.entries.getAll(period.id)).length === 1,
-        "only the entry within the limit is stored",
+        (await backend.entries.getAll(period.id)).length === 2,
+        "only the entries within the limit are stored",
       );
     },
   ),
@@ -966,6 +1036,25 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         ),
         "an entry dated outside the period is refused",
       );
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.entries.create(
+          period.id,
+          pairEntry(master, {
+            date: "2025-12-31",
+            description: "期首の前",
+            debit: CASH,
+            credit: SALES,
+            amount: 100,
+            localId: null,
+          }),
+        ),
+        "an entry dated before the period start is refused",
+      );
+      check(
+        (await backend.entries.getAll(period.id)).length === 0,
+        "a refused entry is not stored",
+      );
     },
   ),
 
@@ -993,6 +1082,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         otherTaxCategory != null && otherBusinessCategory != null,
         "master data has two tax and two business categories",
       );
+      const stored = await backend.entries.create(period.id, agreeing);
       for (const disagreeingCredit of [
         { ...credit, partnerName: "別の取引先" },
         { ...credit, taxCategoryId: otherTaxCategory.id },
@@ -1009,10 +1099,159 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
           backend.entries.importMany(period.id, [disagreeing]),
           "an import whose lines disagree on partner or category is refused",
         );
+        await checkRejectedWith(
+          HTTP_BAD_REQUEST,
+          backend.entries.update(period.id, stored.id, disagreeing),
+          "a change whose lines disagree on partner or category is refused",
+        );
+        await checkRejectedWith(
+          HTTP_BAD_REQUEST,
+          backend.entries.applyChanges(period.id, {
+            updates: [{ id: stored.id, input: disagreeing }],
+            creates: [],
+            removeIds: [],
+          }),
+          "a change in a batch whose lines disagree on partner or category is refused",
+        );
       }
+      const kept = await backend.entries.getAll(period.id);
       check(
-        (await backend.entries.getAll(period.id)).length === 0,
-        "a refused entry is not stored",
+        kept.length === 1 &&
+          JSON.stringify(kept[0]?.lines) === JSON.stringify(stored.lines),
+        "a refused entry or change is not stored",
+      );
+    },
+  ),
+
+  contractCase(
+    "refuses opening balances marked done that do not balance",
+    async (backend) => {
+      const created = await backend.fiscalPeriods.create(PERIOD_2026);
+      await backend.fiscalPeriods.start(created.id);
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.fiscalPeriods.patch(created.id, {
+          openingBalancesCompleted: true,
+          openingBalanceLines: [
+            {
+              id: CASH_BALANCE_LINE_ID,
+              accountId: CASH_BALANCE_LINE_ID,
+              amount: OPENING_CASH,
+            },
+          ],
+        }),
+        "opening balances marked done that do not balance are refused",
+      );
+      check(
+        !(await storedPeriod(backend, created.id)).openingBalancesCompleted,
+        "the refused opening balances are not marked done",
+      );
+    },
+  ),
+
+  contractCase(
+    "refuses changes of entries while the period is pre-closed",
+    async (backend) => {
+      const master = await loadLatestJournalMaster(backend);
+      const period = await journalizingPeriod(backend);
+      const entryOf = (description: string) =>
+        pairEntry(master, {
+          date: "2026-03-01",
+          description,
+          debit: CASH,
+          credit: SALES,
+          amount: 100,
+          localId: null,
+        });
+      const stored = await backend.entries.create(
+        period.id,
+        entryOf("仮締めの前に入れた売上"),
+      );
+      await backend.preClosings.run(period.id);
+
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.entries.create(period.id, entryOf("仮締め中に足す")),
+        "an entry added while the period is pre-closed is refused",
+      );
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.entries.update(period.id, stored.id, entryOf("仮締め中に直す")),
+        "a change while the period is pre-closed is refused",
+      );
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.entries.remove(period.id, stored.id),
+        "a removal while the period is pre-closed is refused",
+      );
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.entries.applyChanges(period.id, {
+          updates: [],
+          creates: [entryOf("仮締め中にまとめて足す")],
+          removeIds: [stored.id],
+        }),
+        "a batch of changes while the period is pre-closed is refused",
+      );
+      const kept = await backend.entries.getAll(period.id);
+      check(
+        kept.length === 1 && kept[0]?.description === "仮締めの前に入れた売上",
+        "the refused changes leave the entries as they were",
+      );
+    },
+  ),
+
+  contractCase(
+    "refuses to remove or change an entry of another period through a batch of changes",
+    async (backend) => {
+      const master = await loadLatestJournalMaster(backend);
+      const period = await journalizingPeriod(backend);
+      const other = await backend.fiscalPeriods.create(PERIOD_2027);
+      await backend.fiscalPeriods.start(other.id);
+      await backend.fiscalPeriods.patch(other.id, {
+        openingBalancesCompleted: true,
+      });
+      const entryOf = (date: string, description: string) =>
+        pairEntry(master, {
+          date,
+          description,
+          debit: CASH,
+          credit: SALES,
+          amount: 100,
+          localId: null,
+        });
+      const ofTheOtherPeriod = await backend.entries.create(
+        other.id,
+        entryOf("2027-03-01", "別の期間の売上"),
+      );
+
+      await checkRejectedWith(
+        HTTP_NOT_FOUND,
+        backend.entries.applyChanges(period.id, {
+          updates: [],
+          creates: [],
+          removeIds: [ofTheOtherPeriod.id],
+        }),
+        "a removal of an entry of another period is refused",
+      );
+      await checkRejectedWith(
+        HTTP_NOT_FOUND,
+        backend.entries.applyChanges(period.id, {
+          updates: [
+            {
+              id: ofTheOtherPeriod.id,
+              input: entryOf("2026-03-01", "書き換えた"),
+            },
+          ],
+          creates: [],
+          removeIds: [],
+        }),
+        "a change of an entry of another period is refused",
+      );
+      const kept = await backend.entries.getAll(other.id);
+      check(
+        kept.length === 1 && kept[0]?.description === "別の期間の売上",
+        "the entry of the other period is left as it was",
       );
     },
   ),
@@ -1208,9 +1447,39 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
           `a sale on ${disposalDate}, outside the period, is refused`,
         );
       }
+      const carried = await backend.fixedAssets.create(period.id, {
+        name: "前の年に買ったノートパソコン",
+        acquisitionDate: "2025-06-01",
+        acquisitionCost: 240_000,
+        usefulLife: 4,
+        depreciationMethod: "straight_line",
+        openingBookValue: 200_000,
+        businessRate: 1,
+        bookAccountId: accountId(master, EQUIPMENT),
+      });
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.fixedAssets.patch(period.id, carried.id, {
+          status: "disposed",
+          disposalDate: "2025-12-31",
+        }),
+        "a disposal before the period start of an asset bought before it is refused",
+      );
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.fixedAssets.patch(period.id, carried.id, {
+          status: "sold",
+          disposalDate: "2025-12-31",
+          disposalPrice: 100_000,
+          disposalProceedsTo: "bank",
+        }),
+        "a sale before the period start of an asset bought before it is refused",
+      );
       check(
-        (await backend.fixedAssets.getAll(period.id))[0]?.status === "active",
-        "the refused disposals leave the fixed asset in use",
+        (await backend.fixedAssets.getAll(period.id)).every(
+          (asset) => asset.status === "active",
+        ),
+        "the refused disposals leave the fixed assets in use",
       );
     },
   ),
@@ -1450,6 +1719,67 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
   ),
 
   contractCase(
+    "refuses a patch with a key it does not know, and keeps only the three values of an opening balance line",
+    async (backend) => {
+      const master = await loadLatestJournalMaster(backend);
+      const period = await journalizingPeriod(backend);
+      const asset = await backend.fixedAssets.create(period.id, {
+        name: "ノートパソコン",
+        acquisitionDate: "2026-02-01",
+        acquisitionCost: LAPTOP_COST,
+        usefulLife: 4,
+        depreciationMethod: "straight_line",
+        openingBookValue: null,
+        businessRate: 1,
+        bookAccountId: accountId(master, EQUIPMENT),
+      });
+
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.fixedAssets.patch(period.id, asset.id, {
+          usefullife: 5,
+        } as unknown as Parameters<
+          OpenkkBackendPort["fixedAssets"]["patch"]
+        >[2]),
+        "a fixed asset patch with a key it does not know is refused",
+      );
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.fiscalPeriods.patch(period.id, {
+          openingbalancesCompleted: true,
+        } as unknown as FiscalPeriodPatchInput),
+        "a fiscal period patch with a key it does not know is refused",
+      );
+      check(
+        (await backend.fixedAssets.getAll(period.id))[0]?.usefulLife === 4,
+        "the refused patch leaves the fixed asset as it was",
+      );
+      const patched = await backend.fiscalPeriods.patch(period.id, {
+        openingBalanceLines: [
+          {
+            id: CASH_BALANCE_LINE_ID,
+            accountId: CASH_BALANCE_LINE_ID,
+            amount: OPENING_CASH,
+            extra: "書き間違い",
+          },
+          {
+            id: `l:${OWNER_EQUITY}`,
+            accountId: `l:${OWNER_EQUITY}`,
+            amount: OPENING_CASH,
+          },
+        ],
+      } as unknown as FiscalPeriodPatchInput);
+      check(
+        patched.opening.balanceLines.every(
+          (line) =>
+            Object.keys(line).sort().join(",") === "accountId,amount,id",
+        ),
+        "an opening balance line is answered with its id, account and amount only",
+      );
+    },
+  ),
+
+  contractCase(
     "refuses new dates for a period not started that would move an asset across its start",
     async (backend) => {
       const master = await loadLatestJournalMaster(backend);
@@ -1472,6 +1802,62 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
           endDate: "2027-02-28",
         }),
         "new dates that put an asset bought in the period before its start are refused",
+      );
+    },
+  ),
+
+  contractCase(
+    "keeps the start of a period not started that holds the opening of that start, and still moves its end",
+    async (backend) => {
+      const master = await loadLatestJournalMaster(backend);
+      const withBalances = await backend.fiscalPeriods.create(PERIOD_2026);
+      await backend.fiscalPeriods.patch(withBalances.id, {
+        openingBalanceLines: [
+          {
+            id: CASH_BALANCE_LINE_ID,
+            accountId: CASH_BALANCE_LINE_ID,
+            amount: OPENING_CASH,
+          },
+          {
+            id: `l:${OWNER_EQUITY}`,
+            accountId: `l:${OWNER_EQUITY}`,
+            amount: OPENING_CASH,
+          },
+        ],
+      });
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.fiscalPeriods.patch(withBalances.id, {
+          startDate: "2026-02-01",
+        }),
+        "a new start for a period holding opening balances is refused",
+      );
+      const movedEnd = await backend.fiscalPeriods.patch(withBalances.id, {
+        endDate: "2026-11-30",
+      });
+      check(
+        movedEnd.startDate === PERIOD_2026.startDate &&
+          movedEnd.endDate === "2026-11-30",
+        "the end of a period holding opening balances still moves",
+      );
+
+      const withAsset = await backend.fiscalPeriods.create(PERIOD_2027);
+      await backend.fixedAssets.create(withAsset.id, {
+        name: "ノートパソコン",
+        acquisitionDate: "2026-06-01",
+        acquisitionCost: LAPTOP_COST,
+        usefulLife: 4,
+        depreciationMethod: "straight_line",
+        openingBookValue: LAPTOP_COST,
+        businessRate: 1,
+        bookAccountId: accountId(master, EQUIPMENT),
+      });
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.fiscalPeriods.patch(withAsset.id, {
+          startDate: "2027-02-01",
+        }),
+        "a new start for a period holding an asset bought before it is refused",
       );
     },
   ),
@@ -3128,37 +3514,37 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
   },
 
   contractCase(
-    "drops the carried reversals that new dates of a period not started leave outside, and keeps the others",
+    "keeps the start and the reversals of a carried period not started, and moves only its end",
     async (backend) => {
       const next = await nextPeriodWithCarriedReversal(backend);
 
       const shortened = await backend.fiscalPeriods.patch(next.id, {
         endDate: "2026-06-30",
       });
-      const moved = await backend.fiscalPeriods.patch(next.id, {
-        startDate: "2026-04-01",
-      });
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.fiscalPeriods.patch(next.id, { startDate: "2026-04-01" }),
+        "a new start for a period holding carried opening balances is refused",
+      );
 
       check(
         sameInAnyOrder(shortened.opening.journals, next.opening.journals),
-        "a reversal the new dates still hold is kept",
+        "a reversal the new end still holds is kept",
       );
+      const stored = await storedPeriod(backend, next.id);
       check(
-        moved.opening.journals.length === 0,
-        "a reversal dated before the new start is dropped",
-      );
-      check(
-        (await storedPeriod(backend, next.id)).opening.journals.length === 0,
-        "the dropped reversal is not stored",
-      );
-      check(
-        sameInAnyOrder(moved.opening.balanceLines, next.opening.balanceLines),
-        "the carried opening balances stay",
+        stored.startDate === next.startDate &&
+          sameInAnyOrder(stored.opening.journals, next.opening.journals) &&
+          sameInAnyOrder(
+            stored.opening.balanceLines,
+            next.opening.balanceLines,
+          ),
+        "the refused start leaves the start, the reversals and the opening balances as they were",
       );
       const started = await backend.fiscalPeriods.start(next.id);
       check(
         started.phase === "journalizing",
-        "the period with new dates starts",
+        "the period with a new end starts",
       );
     },
   ),

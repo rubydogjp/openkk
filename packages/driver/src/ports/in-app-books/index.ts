@@ -31,7 +31,8 @@ export type OpenkkInAppBookRelation =
       kind: "unreadable_book";
       existing: OpenkkFiscalPeriodLabel;
       replaceable: boolean;
-    };
+    }
+  | { kind: "overlapping_unreadable_book"; existing: OpenkkFiscalPeriodLabel };
 
 export type OpenkkInAppBookInFile = {
   fiscalPeriod: OpenkkInAppBookPeriod;
@@ -80,4 +81,8 @@ export interface OpenkkInAppBooksPort {
     expectations: readonly OpenkkInAppBookExpectation[],
   ): Promise<OpenkkInAppBookPeriod[]>;
   problemOf(error: unknown): OpenkkInAppBookProblem | null;
+  stoppedImportOf(error: unknown): {
+    fiscalPeriodIdsTakenIn: readonly string[];
+    failure: unknown;
+  } | null;
 }

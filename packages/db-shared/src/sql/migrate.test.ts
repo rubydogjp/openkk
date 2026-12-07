@@ -186,6 +186,24 @@ describe("runMigrations", () => {
     ]);
   });
 
+  it("keeps the migration failure as the cause when SQLite has already rolled the migration back", () => {
+    const { db, setExecError, setRollbackError } = createFakeDb({
+      metaTableExists: false,
+    });
+    const migrationError = new Error("database or disk is full");
+    setExecError(migrationError);
+    setRollbackError(new Error("cannot rollback - no transaction is active"));
+
+    let thrown: unknown;
+    try {
+      runMigrations(db);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect((thrown as Error).cause).toBe(migrationError);
+  });
+
   it("reads schema_version=0 when meta table exists but row is missing", () => {
     const { db, state } = createFakeDb({
       metaTableExists: true,

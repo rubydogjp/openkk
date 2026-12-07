@@ -45,6 +45,8 @@ const INDEXES_THE_LAST_RELEASE_MADE = [
 ];
 const UNSAVED_STATUS = "バックアップしていない変更があります";
 const SAME_MESSAGE = "今のデータと同じです";
+const BACKUP_DOWNLOADED_MESSAGE =
+  "バックアップをダウンロードしました。ファイルが保存されたか、ブラウザのダウンロードの一覧で確かめてください";
 const OVERWRITE_TITLE = "ファイルでの上書き";
 const KEPT_IN_BROWSER_MESSAGE = "データはこのブラウザの中だけにあります";
 const CHANGED_OUTSIDE_MESSAGE =
@@ -267,12 +269,12 @@ test("removes a started period from the list, saying first whether it was backed
     chooseFromRowMenu(startedRow, "バックアップ"),
   );
   await expect(
-    page.getByRole("status").filter({ hasText: "バックアップしました" }),
+    page.getByRole("status").filter({ hasText: BACKUP_DOWNLOADED_MESSAGE }),
   ).toBeVisible();
   await expect(startedRow).not.toContainText("未バックアップ");
   await chooseFromRowMenu(startedRow, "リストから削除");
   await expect(confirmation).toContainText(
-    "「2026年分」をこの端末から消します (バックアップのファイルがあれば「開く」で戻せます)。",
+    "「2026年分」をこの端末から消します。バックアップのファイルが保存されているかを確かめてから消してください (ファイルがあれば「開く」で戻せます)。",
   );
   await confirmation.getByRole("button", { name: "削除する" }).click();
   await expect(startedRow).toHaveCount(0);
@@ -531,6 +533,40 @@ test("refuses a book over the same period that a newer version of the app wrote 
   ).toBe(true);
 });
 
+test("refuses a book on the dates of a period in a book this version cannot read, naming that period, and leaves that book alone", async ({
+  page,
+}) => {
+  await startApp(page);
+  const newerPath = await writeBookFileOfPeriods("newer.openkk", [
+    { name: "2026年分", startDate: "2026-01-01", endDate: "2026-12-31" },
+  ]);
+  markMadeByNewerVersion(newerPath);
+  await putBookIntoBrowser(
+    page,
+    "from-newer-version.openkk",
+    fs.readFileSync(newerPath),
+  );
+  const overlappingPath = await writeBookFileOfPeriods("2026-fy.openkk", [
+    { name: "2026年度", startDate: "2026-04-01", endDate: "2027-03-31" },
+  ]);
+  await gotoInApp(page, "/fiscal-periods");
+  await waitUntilBootPhase(page, "ready");
+
+  await importBook(page, overlappingPath);
+
+  await expect(
+    page.getByText(
+      "期間が重なる会計期間 (2026年分) があるため、「2026年度」を取り込めません",
+    ),
+  ).toBeVisible();
+  expect(await storedBookNames(page)).toEqual(["from-newer-version.openkk"]);
+  expect(
+    (await readStoredBook(page, "from-newer-version.openkk")).equals(
+      fs.readFileSync(newerPath),
+    ),
+  ).toBe(true);
+});
+
 test("takes in a compressed file written by 26.3.1 and downloads a backup as a plain book", async ({
   page,
 }) => {
@@ -551,7 +587,7 @@ test("takes in a compressed file written by 26.3.1 and downloads a backup as a p
   );
 
   await expect(
-    page.getByRole("status").filter({ hasText: "バックアップしました" }),
+    page.getByRole("status").filter({ hasText: BACKUP_DOWNLOADED_MESSAGE }),
   ).toBeVisible();
   await expect(saveStatus(page)).toHaveText(/^前回 /);
   expect(await readBookPeriods(backupPath)).toEqual([
@@ -1870,7 +1906,9 @@ test("restores a book it cannot read from a backup of the same period, in place 
 
   await importBook(page, backup);
   const dialog = page.getByRole("alertdialog", { name: OVERWRITE_TITLE });
-  await expect(dialog).toContainText(CHANGED_OUTSIDE_MESSAGE);
+  await expect(dialog).toContainText(
+    "アプリの中の「2026年分」は読めない帳簿です。ファイルを優先して上書きすると、その帳簿は戻せません (残すときは先に、期間の選択の行の「ファイルに保存」をしてください)。",
+  );
   await dialog.getByRole("button", { name: "上書きする" }).click();
 
   await expectImported(page);

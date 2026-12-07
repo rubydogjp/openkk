@@ -181,6 +181,70 @@ describe("openkk cli", () => {
     expect(fs.readFileSync(bookPath).equals(before)).toBe(true);
   });
 
+  it("refuses a command missing what it needs before it opens the book, so a book of an earlier version is not moved to the current form for nothing", async () => {
+    const { cwd, run } = workspace();
+    const bookPath = path.join(cwd, "old.openkk");
+    fs.copyFileSync(
+      new URL(
+        "../../../test/legacy-fixtures/v26.3.1/openkk.sqlite3",
+        import.meta.url,
+      ),
+      bookPath,
+    );
+    const before = fs.readFileSync(bookPath);
+
+    const created = await run(
+      "--file",
+      "old.openkk",
+      "periods",
+      "create",
+      "--name",
+      "x",
+    );
+    const misused = [
+      await run("--file", "none.openkk", "report", "P", "xyz"),
+      await run(
+        "--file",
+        "none.openkk",
+        "entries",
+        "export",
+        "P",
+        "--format",
+        "xml",
+      ),
+      await run(
+        "--file",
+        "none.openkk",
+        "opening",
+        "carry",
+        "P",
+        "--from",
+        "x",
+        "--items",
+        "foo",
+      ),
+      await run(
+        "--file",
+        "none.openkk",
+        "entries",
+        "add",
+        "P",
+        "--date",
+        "2026-01-01",
+      ),
+    ];
+
+    expect(created.code).toBe(2);
+    expect(created.stderr).toContain(
+      "periods create には --name と --start と --end が要ります",
+    );
+    expect(fs.readFileSync(bookPath).equals(before)).toBe(true);
+    for (const result of misused) {
+      expect(result.code).toBe(2);
+      expect(result.stderr).not.toContain("帳簿ファイルがありません");
+    }
+  });
+
   it("tells a period whose data an earlier version deleted as such, and shows no opening of it", async () => {
     const { cwd, run } = workspace();
     fs.copyFileSync(
@@ -243,6 +307,19 @@ describe("openkk cli", () => {
       "このファイルはオープン会計の帳簿ではありません",
     );
     expect(fs.readFileSync(path.join(cwd, "empty.openkk")).byteLength).toBe(0);
+  });
+
+  it("says a folder named as the carryover source is a folder, not a broken book", async () => {
+    const { cwd, run } = workspace();
+    const id = await startedPeriod(run);
+    fs.mkdirSync(path.join(cwd, "a-folder"));
+
+    const carried = await run("opening", "carry", id, "--from", "a-folder");
+
+    expect(carried.code).toBe(1);
+    expect(carried.stderr).toBe(
+      `エラー: 帳簿ファイルの場所にフォルダが指定されています: ${path.join(cwd, "a-folder")}\n`,
+    );
   });
 
   it("shows the text of a book on a terminal without letting it act as terminal commands or make up rows", async () => {
@@ -414,6 +491,206 @@ describe("openkk cli", () => {
     expect(fs.lstatSync(path.join(cwd, "next.openkk")).isSymbolicLink()).toBe(
       true,
     );
+  });
+
+  it("reads the book at one moment while it exports a period, so a write of another process waits instead of mixing in", async () => {
+    const { cwd, run } = workspace();
+    const id = await startedPeriod(run);
+    await run(
+      "entries",
+      "add",
+      id,
+      "--date",
+      "2026-03-01",
+      "--debit",
+      "消耗品費",
+      "--credit",
+      "現金",
+      "--amount",
+      "100",
+      "--description",
+      "ペン",
+    );
+    const prepare = DatabaseSync.prototype.prepare;
+    let writerRefused: boolean | null = null;
+    const writeMeanwhile = vi
+      .spyOn(DatabaseSync.prototype, "prepare")
+      .mockImplementation(function (this: DatabaseSync, sql: string) {
+        if (writerRefused == null && /FROM entries/i.test(sql)) {
+          const writer = new DatabaseSync(path.join(cwd, DEFAULT_CLI_FILE), {
+            timeout: 0,
+          });
+          try {
+            writer.exec("DELETE FROM entry_lines");
+            writerRefused = false;
+          } catch {
+            writerRefused = true;
+          } finally {
+            writer.close();
+          }
+        }
+        return prepare.call(this, sql);
+      });
+
+    let exported;
+    try {
+      exported = await run("periods", "export", id, "--out", "2026.openkk");
+    } finally {
+      writeMeanwhile.mockRestore();
+    }
+
+    expect(exported.code).toBe(0);
+    expect(writerRefused).toBe(true);
+    expect(
+      (await run("--file", "2026.openkk", "entries", "list", id)).stdout,
+    ).toContain("ペン");
+  });
+
+  it("tells that the next period's file is made only once the file is at its name", async () => {
+    const { cwd, run } = workspace();
+    const id = await startedPeriod(run);
+    const renameRefused = vi.spyOn(fs, "renameSync").mockImplementation(() => {
+      throw Object.assign(new Error("EACCES: permission denied, rename"), {
+        code: "EACCES",
+      });
+    });
+
+    let results;
+    try {
+      results = [
+        await run("periods", "next", id, "--out", "2027.openkk"),
+        await run("periods", "next", id, "--out", "2027.openkk", "--json"),
+      ];
+    } finally {
+      renameRefused.mockRestore();
+    }
+
+    for (const result of results) {
+      expect(result.code).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toMatch(/^エラー: /);
+    }
+    expect(fs.existsSync(path.join(cwd, "2027.openkk"))).toBe(false);
+  });
+
+  it.each([
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+    ["SIGHUP", 129],
+  ] as const)(
+    "removes the book file it was making when %s stops it",
+    async (signal, exitCode) => {
+      const { cwd, run } = workspace();
+      const id = await startedPeriod(run);
+      let exitedWith: number | null = null;
+      const exited = vi.spyOn(process, "exit").mockImplementation((code) => {
+        exitedWith = Number(code);
+        throw new Error("exited");
+      });
+      const stoppedBeforePlacing = vi
+        .spyOn(fs, "renameSync")
+        .mockImplementation(() => {
+          process.emit(signal, signal);
+        });
+
+      try {
+        await run("periods", "export", id, "--out", "2026.openkk");
+      } finally {
+        stoppedBeforePlacing.mockRestore();
+        exited.mockRestore();
+      }
+
+      expect(exitedWith).toBe(exitCode);
+      expect(
+        fs.readdirSync(cwd).filter((name) => name.startsWith("2026.openkk")),
+      ).toEqual([]);
+    },
+  );
+
+  it("leaves no empty file at the name when making a new book file fails", async () => {
+    const { cwd, run } = workspace();
+    const exec = DatabaseSync.prototype.exec;
+    const diskFull = vi
+      .spyOn(DatabaseSync.prototype, "exec")
+      .mockImplementation(function (this: DatabaseSync, sql: string) {
+        if (sql === "COMMIT") {
+          throw Object.assign(new Error("database or disk is full"), {
+            errcode: 13,
+          });
+        }
+        return exec.call(this, sql);
+      });
+
+    let failed;
+    try {
+      failed = await run("init");
+    } finally {
+      diskFull.mockRestore();
+    }
+
+    expect(failed.code).toBe(1);
+    expect(fs.readdirSync(cwd)).toEqual([]);
+    expect((await run("init")).code).toBe(0);
+  });
+
+  it("keeps the link and removes the empty file it made at the link's target when making a new book file through a link fails", async () => {
+    const { cwd, run } = workspace();
+    fs.mkdirSync(path.join(cwd, "real"));
+    fs.symlinkSync(
+      path.join("real", "book.openkk"),
+      path.join(cwd, "link.openkk"),
+    );
+    const exec = DatabaseSync.prototype.exec;
+    const diskFull = vi
+      .spyOn(DatabaseSync.prototype, "exec")
+      .mockImplementation(function (this: DatabaseSync, sql: string) {
+        if (sql === "COMMIT") {
+          throw Object.assign(new Error("database or disk is full"), {
+            errcode: 13,
+          });
+        }
+        return exec.call(this, sql);
+      });
+
+    let failed;
+    try {
+      failed = await run("--file", "link.openkk", "init");
+    } finally {
+      diskFull.mockRestore();
+    }
+
+    expect(failed.code).toBe(1);
+    expect(fs.lstatSync(path.join(cwd, "link.openkk")).isSymbolicLink()).toBe(
+      true,
+    );
+    expect(fs.readdirSync(path.join(cwd, "real"))).toEqual([]);
+    expect((await run("--file", "link.openkk", "init")).code).toBe(0);
+    expect(fs.lstatSync(path.join(cwd, "link.openkk")).isSymbolicLink()).toBe(
+      true,
+    );
+    expect(
+      fs.statSync(path.join(cwd, "real", "book.openkk")).size,
+    ).toBeGreaterThan(0);
+  });
+
+  it("removes only the link left at the working name, not the file it points to, and still writes the book", async () => {
+    const { cwd, run } = workspace();
+    const id = await startedPeriod(run);
+    fs.mkdirSync(path.join(cwd, "keep"));
+    fs.writeFileSync(path.join(cwd, "keep", "precious.openkk"), "precious");
+    fs.symlinkSync(
+      path.join("keep", "precious.openkk"),
+      path.join(cwd, "2026.openkk.unfinished"),
+    );
+
+    const exported = await run("periods", "export", id, "--out", "2026.openkk");
+
+    expect(exported.code).toBe(0);
+    expect(
+      fs.readFileSync(path.join(cwd, "keep", "precious.openkk"), "utf8"),
+    ).toBe("precious");
+    expect(fs.existsSync(path.join(cwd, "2026.openkk"))).toBe(true);
+    expect(fs.existsSync(path.join(cwd, "2026.openkk.unfinished"))).toBe(false);
   });
 
   it("puts a new book file at its name only when it is whole, and leaves no working file", async () => {
@@ -872,7 +1149,7 @@ describe("openkk cli", () => {
       fs
         .readFileSync(csvPath, "utf8")
         .replaceAll(",12000,", ",15000,")
-        .concat("2026-04-02,消耗品費,500,現金,500,切手,,,,,\n"),
+        .concat("2026-04-02,消耗品費,500,現金,500,切手,,課税10%,第5種,,\n"),
     );
     const unconfirmed = await run("entries", "import", id, "journal.csv");
     const unconfirmedJson = await run(
@@ -906,6 +1183,9 @@ describe("openkk cli", () => {
       "追加 1 件・変更 1 件・削除 0 件 (そのまま 0 件)",
     );
     expect(unconfirmed.stdout).toContain("まだ上書きしていません");
+    expect(unconfirmed.stdout).toContain(
+      "未知の事業区分があります。カスタム値(第5種)として取り込みます。",
+    );
     expect(JSON.parse(unconfirmedJson.stdout)).toEqual({
       applied: false,
       needsYes: true,
@@ -913,6 +1193,8 @@ describe("openkk cli", () => {
       changed: 1,
       removed: 0,
       unchanged: 0,
+      unknownTaxCategories: [],
+      unknownBusinessCategories: ["第5種"],
     });
     expect(replaced.stdout).toContain(
       "上書きしました。追加 1 件・変更 1 件・削除 0 件 (そのまま 0 件)",
@@ -1218,7 +1500,7 @@ describe("openkk cli", () => {
     const tooLarge = await add("--amount", "9007199254740993");
     expect(tooLarge.code).toBe(1);
     expect(tooLarge.stderr).toBe(
-      "エラー: 金額や合計が大きすぎます。9,000 兆円未満にしてください。\n",
+      "エラー: 金額や合計が大きすぎます。9,007 兆円以下にしてください。\n",
     );
     expect((await add("--amount", "100", "--business-rate", "120")).code).toBe(
       2,
@@ -2037,6 +2319,14 @@ describe("openkk cli", () => {
       "売掛金=5,000,000,000,000,000",
       "--yes",
     );
+    const wrongSide = await run(
+      "opening",
+      "set",
+      id,
+      "負債・純資産:現金=100",
+      "元入金=100",
+      "--yes",
+    );
 
     expect(withAllowance.code).toBe(0);
     expect(JSON.parse(withAllowance.stdout)).toEqual(
@@ -2055,12 +2345,16 @@ describe("openkk cli", () => {
     expect(noSuchRow.stderr).toContain(
       "期首のBSに「仮払金」の行はありません。行は 現金・当座預金・",
     );
+    expect(wrongSide.code).toBe(1);
+    expect(wrongSide.stderr).toBe(
+      "エラー: 負債・純資産の側に「現金」の行はありません。資産:現金=金額 と書いてください。\n",
+    );
     expect(twice.code).toBe(2);
     expect(twice.stderr).toContain("同じ行が 2 回指定されています: 現金");
     for (const refused of [tooLarge, tooLargeTotal]) {
       expect(refused.code).toBe(1);
       expect(refused.stderr).toBe(
-        "エラー: 金額や合計が大きすぎます。9,000 兆円未満にしてください。\n",
+        "エラー: 金額や合計が大きすぎます。9,007 兆円以下にしてください。\n",
       );
     }
   });
@@ -2153,7 +2447,7 @@ describe("openkk cli", () => {
     );
   });
 
-  it("asks for --yes before new dates drop the reversals a period not started holds, as start does", async () => {
+  it("keeps the start of a carried period not started, which holds the opening of that start, and still moves its end", async () => {
     const { cwd, run } = workspace();
     const id = await startedPeriod(run);
     await run("opening", "set", id, "現金=100000", "元入金=100000");
@@ -2203,16 +2497,35 @@ describe("openkk cli", () => {
         }
       ).opening.journals.length;
 
-    const refused = await run(
+    const later = await run(
       "periods",
       "update",
       next.id,
       "--start",
       "2027-01-02",
     );
-    const keptReversals = await reversalsOf();
     const renamed = await run("periods", "update", next.id, "--name", "翌年");
-    const moved = await run(
+    const movedEnd = await run(
+      "periods",
+      "update",
+      next.id,
+      "--end",
+      "2027-11-30",
+    );
+
+    expect(next.opening.journals).toHaveLength(1);
+    expect(later.code).toBe(1);
+    expect(later.stderr).toContain(
+      `期首の残高があるため、開始日は変えられません (今の開始日の時点の値です)。終了日は変えられます。別の開始日にするときは、opening set ${next.id} --yes で期首のBSを空にしてから開始日を変え、新しい開始日の時点の残高を入れ直してください。`,
+    );
+    expect(later.stderr).not.toContain("再振替");
+    expect(renamed.code).toBe(0);
+    expect(movedEnd.code).toBe(0);
+    expect(movedEnd.stdout).toContain("2027-01-01..2027-11-30");
+    expect(await reversalsOf()).toBe(1);
+
+    await run("opening", "set", next.id, "--yes");
+    const movedAfterEmptying = await run(
       "periods",
       "update",
       next.id,
@@ -2220,15 +2533,45 @@ describe("openkk cli", () => {
       "2027-01-02",
       "--yes",
     );
+    expect(movedAfterEmptying.code).toBe(0);
+    expect(movedAfterEmptying.stdout).toContain("2027-01-02..2027-11-30");
+  });
 
-    expect(next.opening.journals).toHaveLength(1);
-    expect(refused.code).toBe(1);
-    expect(refused.stderr).toContain("再振替 1 件");
-    expect(refused.stderr).toContain("--yes");
-    expect(keptReversals).toBe(1);
-    expect(renamed.code).toBe(0);
-    expect(await reversalsOf()).toBe(0);
-    expect(moved.code).toBe(0);
+  it("keeps the start of a period carried into another file, so it cannot reach back into the period it came from", async () => {
+    const { run } = workspace();
+    const id = await startedPeriod(run);
+    await run("opening", "set", id, "現金=100000", "元入金=100000");
+    await run("closing", "pre", id, "--yes");
+    await run("closing", "final", id, "--yes");
+    await run("periods", "receive", id);
+    await run("periods", "next", id, "--out", "2027.openkk");
+    const periodsOfTheNextFile = async () =>
+      JSON.parse(
+        (await run("--file", "2027.openkk", "periods", "list", "--json"))
+          .stdout,
+      ) as Array<{ id: string; startDate: string; endDate: string }>;
+    const nextId = (await periodsOfTheNextFile())[0]!.id;
+
+    const earlier = await run(
+      "--file",
+      "2027.openkk",
+      "periods",
+      "update",
+      nextId,
+      "--start",
+      "2026-10-01",
+      "--end",
+      "2027-09-30",
+      "--yes",
+    );
+
+    expect(earlier.code).toBe(1);
+    expect(earlier.stderr).toContain(
+      "期首の残高があるため、開始日は変えられません",
+    );
+    expect(await periodsOfTheNextFile()).toMatchObject([
+      { id: nextId, startDate: "2027-01-01", endDate: "2027-12-31" },
+    ]);
   });
 
   it("makes the next period in another file without carrying over while the documents of a closed period are not received", async () => {
@@ -2429,6 +2772,7 @@ describe("openkk cli", () => {
             },
           } as unknown as OpenkkBackendPort,
           copyFiscalPeriodInto: async () => {},
+          readAtOneMoment: (read) => read(),
           close: () => {},
         }),
       },
@@ -2497,6 +2841,7 @@ describe("openkk cli", () => {
             reportUnexpectedFailure,
           ),
           copyFiscalPeriodInto: async () => {},
+          readAtOneMoment: (read) => read(),
           close: () => {},
         }),
       },
@@ -2552,6 +2897,7 @@ describe("openkk cli", () => {
             },
           } as unknown as OpenkkBackendPort,
           copyFiscalPeriodInto: async () => {},
+          readAtOneMoment: (read) => read(),
           close: () => {},
         }),
       },

@@ -116,7 +116,7 @@ export function validateEntryLineCount(count: number): string | null {
   return null;
 }
 
-const WHOLE_AMOUNT_MESSAGE = "金額は 1 以上の整数で入力してください";
+export const WHOLE_AMOUNT_MESSAGE = "金額は 1 以上の整数で入力してください";
 
 const unsafeAmountMessage =
-  "仕訳の金額や合計が大きすぎます。9,000 兆円未満にしてください。";
+  "仕訳の金額や合計が大きすぎます。9,007 兆円以下にしてください。";

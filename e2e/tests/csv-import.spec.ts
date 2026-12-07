@@ -147,6 +147,40 @@ test.describe("journal table import and export", () => {
     );
   });
 
+  test("tells to remove a line of 0 yen that an imported entry holds before the entry is saved again", async ({
+    page,
+  }) => {
+    await importEntriesFile(
+      page,
+      "csv",
+      csvFile(
+        [
+          "日付,借方科目,借方金額,貸方科目,貸方金額,摘要,取引先,税区分,事業区分,事業割合,仕訳番号",
+          "2026-07-01,現金,1000,普通預金,1000,0円の行を持つ仕訳,,,,,Z1",
+          "2026-07-01,通信費,0,,,0円の行を持つ仕訳,,,,,Z1",
+        ].join("\n"),
+      ),
+    );
+    await overwriteConfirmation(page)
+      .getByRole("button", { name: "上書きする" })
+      .click();
+    await page
+      .getByRole("table", { name: "仕訳のシート" })
+      .getByRole("row", { name: /0円の行を持つ仕訳/ })
+      .first()
+      .click();
+    const drawer = page.getByRole("dialog", { name: "仕訳の編集" });
+    await drawer.getByLabel("摘要").fill("0円の行を持つ仕訳 (直した)");
+    await drawer.getByRole("button", { name: "保存", exact: true }).click();
+
+    await expect(drawer).toContainText(
+      "金額が 0 円の行は保存できません。金額を入れるか、その行を消してください",
+    );
+    await expect(drawer).not.toContainText(
+      "入力した行の勘定科目と金額をすべて入力してください",
+    );
+  });
+
   test("lists the rows it cannot read in a dialog without changing anything", async ({
     page,
   }) => {

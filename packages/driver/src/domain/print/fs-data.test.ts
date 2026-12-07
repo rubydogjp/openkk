@@ -435,6 +435,34 @@ describe("computeFsAggregate", () => {
     ).toBe(aggregate.amounts[32]);
   });
 
+  it("leaves an unnamed expense that nets to 0 out of the write-in rows, so it takes no row from another", () => {
+    const aggregate = computeFsAggregate({
+      balanceSheet: BALANCE_SHEET,
+      profitAndLoss: PROFIT_AND_LOSS,
+      openingBalanceLines: [],
+      entries: [
+        entry({
+          debit: "研修費",
+          debitType: "expense",
+          debitAmount: "1,000",
+          credit: "普通預金",
+          creditType: "asset",
+          creditAmount: "1,000",
+        }),
+        entry({
+          debit: "普通預金",
+          debitType: "asset",
+          debitAmount: "1,000",
+          credit: "研修費",
+          creditType: "expense",
+          creditAmount: "1,000",
+        }),
+      ],
+    });
+
+    expect(aggregate.expenseWriteIns).toEqual([]);
+  });
+
   it("aggregates non-standard asset accounts beyond the slot count into その他 so the BS balances", () => {
     const assetEntry = (name: string, amount: string): EntryRecord =>
       entry({
@@ -771,6 +799,10 @@ describe("computeFsAggregate", () => {
       (row) => row.liabilityLabel === "貸倒引当金",
     );
     expect(allowanceRow?.liabilityClosing).toBe(30_000);
+    expect(aggregate.summary.liabilities).toBe(30_000);
+    expect(aggregate.summary.assets).toBe(
+      aggregate.summary.liabilities + aggregate.summary.equity,
+    );
     expect(
       aggregate.bsRows.some((row) => row.assetLabel === "貸倒引当金"),
     ).toBe(false);

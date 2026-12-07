@@ -173,7 +173,11 @@ export function ShellFiscalPeriodMenu(props: {
                 lineHeight: 1.6,
               }}
             >
-              期間がまだありません。下の「期間の選択を開く」から作成してください。
+              {!appState.fiscalPeriodsLoaded
+                ? "期間を読み込んでいます"
+                : appState.fiscalPeriodLoadError != null
+                  ? "期間を読み込めませんでした。画面を再読み込みしてください。"
+                  : "期間がまだありません。下の「期間の選択を開く」から作成してください。"}
             </div>
           ) : (
             <div style={{ padding: "0 0 4px" }}>

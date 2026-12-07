@@ -97,6 +97,28 @@ test("starts without the network once the app worker has stored the app", async 
   await startsOfflineWithItsPeriod(page);
 });
 
+test("shows the page of a moved or missing address without the network, as it does with the network", async ({
+  page,
+}) => {
+  await startApp(page);
+  await createFiscalPeriod(page, "2026年分");
+  await waitUntilBooksStored(page);
+  await page.goto("/fiscal-periods/");
+  await waitUntilTheAppWorkerIsActive(page);
+
+  await page.context().setOffline(true);
+  try {
+    await page.goto("/no-such-page/");
+    await expect(
+      page.getByRole("heading", { name: "このページはありません" }),
+    ).toBeVisible();
+    await page.goto("/assist/opening-carryover/");
+    await expect(page).toHaveURL(/\/steps\/opening-bs\/$/);
+  } finally {
+    await page.context().setOffline(false);
+  }
+});
+
 test("replaces the worker 26.3.1 left behind once the app is closed and opened again, keeps only the new cache and then starts without the network", async ({
   context,
   page,

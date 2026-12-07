@@ -115,7 +115,13 @@ export async function runEntriesCommand(
         throw unreadableRowsError(plan.problems, plan.problemCount);
       }
       if (plan.kind === "replace") {
-        await replaceEntries(context, period, plan.changes, master);
+        await replaceEntries(
+          context,
+          period,
+          plan.changes,
+          currentEntries,
+          master,
+        );
         return;
       }
       if (!options.yes) {
@@ -149,12 +155,7 @@ export async function runEntriesCommand(
               possibleDuplicates === 0
                 ? ""
                 : `重複の可能性があります (${possibleDuplicates} 件)。`,
-              unknown.tax.length === 0
-                ? ""
-                : `未知の税区分があります。カスタム値(${unknown.tax.join("・")})として取り込みます。`,
-              unknown.business.length === 0
-                ? ""
-                : `未知の事業区分があります。カスタム値(${unknown.business.join("・")})として取り込みます。`,
+              unknownCategorySentences(unknown),
               "追加するときは --yes を付けてください。",
             ].join(""),
           );
@@ -266,7 +267,7 @@ function parseBusinessRatePercent(input: string | null): number {
   return scaledPercent / BUSINESS_RATE_SCALE;
 }
 
-function requireJournalFileKind(format: string): JournalFileKind {
+export function requireJournalFileKind(format: string): JournalFileKind {
   const normalized = format.toLowerCase();
   const fileKind = JOURNAL_FILE_KINDS.find((kind) => kind === normalized);
   if (fileKind == null) {
@@ -302,21 +303,47 @@ function unreadableRowsError(
   );
 }
 
+function unknownCategorySentences(unknown: {
+  tax: readonly string[];
+  business: readonly string[];
+}): string {
+  return [
+    unknown.tax.length === 0
+      ? ""
+      : `未知の税区分があります。カスタム値(${unknown.tax.join("・")})として取り込みます。`,
+    unknown.business.length === 0
+      ? ""
+      : `未知の事業区分があります。カスタム値(${unknown.business.join("・")})として取り込みます。`,
+  ].join("");
+}
+
 async function replaceEntries(
   context: CliCommandContext,
   period: FiscalPeriodApiRecord,
   changes: JournalTableChanges,
+  currentEntries: Parameters<typeof unknownCategoryValues>[1],
   master: EntryLineMaster,
 ): Promise<void> {
   const { backend, output, options } = context;
   const hasChanges = hasJournalTableChanges(changes);
   if (hasChanges && !options.yes) {
+    const unknown = unknownCategoryValues(
+      [...changes.added, ...changes.changed.map((change) => change.next)],
+      currentEntries,
+      master,
+    );
     if (options.json) {
-      output.json({ applied: false, needsYes: true, ...countChanges(changes) });
+      output.json({
+        applied: false,
+        needsYes: true,
+        ...countChanges(changes),
+        unknownTaxCategories: unknown.tax,
+        unknownBusinessCategories: unknown.business,
+      });
       return;
     }
     output.line(
-      `まだ上書きしていません。CSV で上書きすると、${describeChanges(changes)} になり、ファイルにない仕訳は消えます。上書きするときは --yes を付けてください。`,
+      `まだ上書きしていません。CSV で上書きすると、${describeChanges(changes)} になり、ファイルにない仕訳は消えます。${unknownCategorySentences(unknown)}上書きするときは --yes を付けてください。`,
     );
     return;
   }

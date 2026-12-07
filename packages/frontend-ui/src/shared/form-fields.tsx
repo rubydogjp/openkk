@@ -104,13 +104,15 @@ export function FormDatePair({
   end,
   onChangeStart,
   onChangeEnd,
-  readOnly,
+  startReadOnly,
+  endReadOnly,
 }: {
   start: string;
   end: string;
   onChangeStart: (value: string) => void;
   onChangeEnd: (value: string) => void;
-  readOnly: boolean;
+  startReadOnly: boolean;
+  endReadOnly: boolean;
 }) {
   return (
     <div
@@ -129,7 +131,7 @@ export function FormDatePair({
           gap: spacing.s10,
         }}
       >
-        {readOnly ? (
+        {startReadOnly ? (
           <ReadOnlyDate label={START_DATE_LABEL} value={start} />
         ) : (
           <DatePickerButton
@@ -148,7 +150,7 @@ export function FormDatePair({
           〜
         </span>
       </span>
-      {readOnly ? (
+      {endReadOnly ? (
         <ReadOnlyDate label={END_DATE_LABEL} value={end} />
       ) : (
         <DatePickerButton

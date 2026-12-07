@@ -391,16 +391,26 @@ export function SuggestionInput({
     apply(next);
     close();
   };
+  const typedOrTheOnlyCandidate = (typed: string): string => {
+    if (typedTextIsValue || options.includes(typed)) return typed;
+    const candidates = options.filter((option) =>
+      suggestionMatchesQuery(option, typed),
+    );
+    const [onlyCandidate] = candidates;
+    return candidates.length === 1 && onlyCandidate != null
+      ? onlyCandidate
+      : typed;
+  };
   const commitTyped = () => {
     if (query.trim() === "") close();
-    else commit(query.trim());
+    else commit(typedOrTheOnlyCandidate(query.trim()));
   };
   const dismiss = (cause: Element | null) => {
     if (
       query.trim() !== "" &&
       cause?.closest(`[${CONFIRMS_TYPED_TEXT_ATTRIBUTE}]`) != null
     ) {
-      commit(query.trim());
+      commit(typedOrTheOnlyCandidate(query.trim()));
       return;
     }
     close();
@@ -416,6 +426,11 @@ export function SuggestionInput({
   );
   const typedText = query.trim();
   const typedTextAwaitsConfirming = typedText !== "" && typedText !== value;
+  const confirmedAs = typedTextAwaitsConfirming
+    ? typedOrTheOnlyCandidate(typedText)
+    : typedText;
+  const confirmingPicksACandidate =
+    typedTextAwaitsConfirming && confirmedAs !== typedText;
 
   return (
     <div
@@ -528,7 +543,9 @@ export function SuggestionInput({
               }}
             />
             <span id={awaitingConfirmId} className="bk-visually-hidden">
-              {AWAITING_CONFIRM_TEXT}
+              {confirmingPicksACandidate
+                ? `確定すると「${confirmedAs}」になります。${AWAITING_CONFIRM_TEXT}`
+                : AWAITING_CONFIRM_TEXT}
             </span>
             <button
               type="button"
@@ -563,6 +580,9 @@ export function SuggestionInput({
               >
                 {clearLabel}
               </button>
+            ) : null}
+            {confirmingPicksACandidate ? (
+              <EmptyHint>{`確定すると「${confirmedAs}」になります`}</EmptyHint>
             ) : null}
             {filtered.length === 0 ? (
               <EmptyHint>{NO_SUGGESTION_HINT}</EmptyHint>
@@ -629,10 +649,28 @@ export function TextFieldInput({
 export function BalanceIndicator({
   debitAmount,
   creditAmount,
+  amountProblem,
 }: {
   debitAmount: number;
   creditAmount: number;
+  amountProblem: string | null;
 }) {
+  if (amountProblem != null) {
+    return (
+      <div
+        style={{
+          fontSize: fontSize.sm,
+          color: entryDrawerColors.red,
+          fontWeight: fontWeight.bold,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+        }}
+      >
+        <WarningIcon size={14} color="currentColor" /> {amountProblem}
+      </div>
+    );
+  }
   if (debitAmount === 0 && creditAmount === 0) {
     return (
       <div

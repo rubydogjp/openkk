@@ -90,7 +90,7 @@ test("tells that an opening amount is too large, not that it is not a whole numb
   await cash.blur();
 
   await expect(
-    page.getByText("金額や合計が大きすぎます。9,000 兆円未満にしてください。", {
+    page.getByText("金額や合計が大きすぎます。9,007 兆円以下にしてください。", {
       exact: true,
     }),
   ).toBeVisible();
@@ -188,6 +188,14 @@ test("carries the rows of the closing balance sheet into the next year, and the 
   await expectStep(page, "次の期間へ");
   await clickButton(page, "次の期間を作成");
   await expectStep(page, "期間を開始");
+  await expect(
+    page.getByText(
+      "期首の残高や、期首より前に取得した固定資産があるため、開始日は変えられません",
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^開始日 / })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^終了日 / })).toBeVisible();
   await clickButton(page, "開始する");
   await clickButton(page, "開始する");
   await expectStep(page, "期首のBSを入力");
@@ -275,4 +283,53 @@ test("carries several accounts of one row as the one amount the closing balance 
   expect(ledgerText).toContain("その他の預金");
   expect(ledgerText).not.toContain("普通預金");
   expect(ledgerText).not.toContain("貯蓄預金");
+});
+
+test("asks before the typed next period of step 6, or amounts typed over a saved opening balance sheet, are dropped", async ({
+  page,
+}) => {
+  await page.goto("/fiscal-periods");
+  await expect(page.getByText("期間がありません")).toBeVisible();
+  await page.getByLabel("開くファイル").setInputFiles({
+    name: "2025.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from(
+      await closedPeriodZipWithOpeningUnderRowNames({
+        entriesUseTheRowNamedAccount: false,
+      }),
+    ),
+  });
+  await expectStep(page, "次の期間へ");
+  const discard = page.getByRole("alertdialog", { name: "入力の破棄" });
+  const nextName = page.getByLabel("次の期間の名称");
+  await nextName.fill("打ちかけの次の期間");
+  await page.getByRole("link", { name: "仕訳" }).click();
+  await expect(discard).toBeVisible();
+  await discard.getByRole("button", { name: "キャンセル" }).click();
+  await expectStep(page, "次の期間へ");
+  await expect(nextName).toHaveValue("打ちかけの次の期間");
+  await page.goBack();
+  await expect(discard).toBeVisible();
+  await discard.getByRole("button", { name: "キャンセル" }).click();
+  await expect(nextName).toHaveValue("打ちかけの次の期間");
+
+  await clickButton(page, "次の期間を作成");
+  await expectStep(page, "期間を開始");
+  await clickButton(page, "開始する");
+  await clickButton(page, "開始する");
+  await expectStep(page, "期首のBSを入力");
+  await clickButton(page, "編集する");
+  const cash = page.getByLabel("現金 金額", { exact: true });
+  await cash.fill("12345");
+  await cash.blur();
+  await page.getByRole("button", { name: "キャンセル", exact: true }).click();
+  await expect(discard).toBeVisible();
+  await discard.getByRole("button", { name: "キャンセル" }).click();
+  await expect(cash).toHaveValue(/12,?345/);
+  await page.getByRole("button", { name: "キャンセル", exact: true }).click();
+  await discard.getByRole("button", { name: "破棄する" }).click();
+  await expect(page.getByRole("button", { name: "編集する" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "資産の部", exact: true }),
+  ).not.toContainText("12,345");
 });
