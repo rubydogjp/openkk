@@ -1,6 +1,6 @@
 {
   "name": "@rubydogjp/openkk-browser-adapter",
-  "version": "26.4.0",
+  "version": "26.4.1",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -20,8 +20,8 @@
     "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@rubydogjp/openkk-db-shared": "^26.4.0",
-    "@rubydogjp/openkk-driver": "^26.4.0",
+    "@rubydogjp/openkk-db-shared": "^26.4.1",
+    "@rubydogjp/openkk-driver": "^26.4.1",
     "@sqlite.org/sqlite-wasm": "^3.54.1-build1"
   },
   "devDependencies": {

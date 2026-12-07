@@ -1,6 +1,6 @@
 {
   "name": "@rubydogjp/openkk-db-shared",
-  "version": "26.4.0",
+  "version": "26.4.1",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -20,7 +20,7 @@
     "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@rubydogjp/openkk-engine": "^26.4.0",
+    "@rubydogjp/openkk-engine": "^26.4.1",
     "@sqlite.org/sqlite-wasm": "^3.54.1-build1"
   },
   "description": "オープン会計 parts shared by the OpenkkDbPort implementations: the SQL, the schema and its migrations, and (from ./memory) books opened in memory with SQLite Wasm — one book from its file bytes, books kept per fiscal period in a store, and the in-memory database",
