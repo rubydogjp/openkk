@@ -44,7 +44,7 @@ npm run setup-trusted-publishing -- --recreate
 npm trust list @rubydogjp/openkk
 ```
 
-`--recreate` は、この repository と `release.yml` の既存の設定を削除してから作る。`--recreate` を付けなければ、設定済みのときは何もしない。`npm trust` にはアカウントの 2FA が必要。
+`--recreate` は、今の設定の一覧を出して、この repository と `release.yml` の設定の id を聞き、それを削除してから作る。`--recreate` を付けなければ、設定済みのときは何もしない。`npm trust` にはアカウントの 2FA が必要で、npm はブラウザでの認証をターミナルで求める (npm の出力をターミナルに出さないと、認証を求めずに `EOTP` で止まる)。
 
 ## 配布物
 
