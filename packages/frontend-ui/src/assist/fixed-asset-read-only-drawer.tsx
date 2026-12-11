@@ -5,12 +5,14 @@ import { useMemo, useRef, useState } from "react";
 import {
   FIXED_ASSET_DISPOSAL_PROCEEDS_LABELS,
   FIXED_ASSET_STATUS_LABELS,
+  fixedAssetPurchaseEntryLabel,
   fixedAssetStatusRequiresDisposal,
   fixedAssetToDraft,
   formatAmount,
   formatBusinessRatePercent,
   formatDepreciationRate,
   isDepreciatedByTheLedger,
+  PURCHASE_ENTRY_NOT_FOR_EARLIER_ASSETS,
   type FixedAsset,
 } from "@rubydogjp/openkk-driver";
 
@@ -55,6 +57,13 @@ function assetRows(
     { label: "勘定科目", value: asset.accountName },
     { label: "取得日", value: asset.acquisitionDate },
     { label: "取得価額", value: yen(asset.acquisitionCost) },
+    {
+      label: "購入の仕訳",
+      value:
+        asset.acquisitionDate < periodStartDate
+          ? PURCHASE_ENTRY_NOT_FOR_EARLIER_ASSETS
+          : fixedAssetPurchaseEntryLabel(asset.acquisitionPaidFrom),
+    },
     { label: "耐用年数", value: `${asset.usefulLife} 年` },
     {
       label: "期首の未償却残高",
@@ -118,6 +127,7 @@ export function FixedAssetReadOnlyDrawer(props: {
             props.asset.acquisitionDate,
             props.asset.status,
             props.periodStartDate,
+            isDepreciatedByTheLedger(props.asset),
           ),
         ],
         confirmLabel: "削除する",

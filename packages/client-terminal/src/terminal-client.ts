@@ -4,13 +4,13 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { AppError } from "@rubydogjp/openkk-driver";
 import {
-  CLI_COMMAND_NAME,
   CLI_COMMAND_OPTION_USAGE,
-  CLI_COMMAND_USAGE,
   CLI_FLAG_OPTIONS,
   CLI_STRING_OPTIONS,
   CliRefusal,
   CliUsageError,
+  cliCommandHelp,
+  cliOverviewHelp,
   createCliOutput,
   inCommandWording,
   isReadOnlyCliCommand,
@@ -129,7 +129,7 @@ export async function runTerminalClient(
   } catch (error) {
     if (error instanceof CliUsageError) {
       io.stderr(
-        `${printableTerminalLine(error.message)}\n\n${usage(product)}\n`,
+        `${printableTerminalLine(error.message)}\n\n${usage(product, helpTopicOf(argv))}\n`,
       );
       return EXIT_USAGE;
     }
@@ -191,13 +191,19 @@ function describeFileError(error: unknown): string | null {
     : message;
 }
 
-function usage(product: TerminalProduct): string {
+function helpTopicOf(argv: readonly string[]): string | null {
+  try {
+    const [command, topic] = parseTerminalArgs(argv).positionals;
+    return (command === HELP_COMMAND ? topic : command) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function usage(product: TerminalProduct, topic: string | null): string {
   return `${product.title}
 
-使い方:
-  ${CLI_COMMAND_NAME} [--file <path>] <command>
-
-${CLI_COMMAND_USAGE}
+${(topic == null ? null : cliCommandHelp(topic)) ?? cliOverviewHelp()}
 
 オプション:
   --file <path>   帳簿ファイル (既定: 環境変数 ${product.bookFileEnv}、なければ ./${product.defaultBookFile})
@@ -221,7 +227,12 @@ async function dispatch(
   }
   const [command, ...args] = positionals;
   if (values.help === true || command == null || command === HELP_COMMAND) {
-    output.lines(usage(product).split("\n"));
+    const topic =
+      command === HELP_COMMAND ? (args[0] ?? null) : (command ?? null);
+    if (topic != null && cliCommandHelp(topic) == null) {
+      throw new CliUsageError(`${topic} というコマンドはありません`);
+    }
+    output.lines(usage(product, topic).split("\n"));
     return EXIT_OK;
   }
   const textValue = (name: string): string | null => {

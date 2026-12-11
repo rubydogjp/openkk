@@ -31,7 +31,7 @@ const PRODUCTS = [
       { own: null, module: "client-browser", rows: 1 },
       { own: null, module: "frontend-ui", rows: 1 },
       { own: null, module: "driver", rows: 1 },
-      { own: "http-backend-adapter", module: null, rows: 1 },
+      { own: null, module: "remote-backend-adapter", rows: 1 },
       { own: "Go のサーバー", module: null, rows: 4 },
     ],
     end: "サーバーの DB",
@@ -642,8 +642,8 @@ function legendItems(routes) {
   const outside = PRODUCTS.filter((product) => product.bundle == null).map(
     (product) => product.label,
   );
-  const own = `${outside.join("・")}が自前で持つ物 (openkk の外)`;
-  const none = `外部につながない (${MEMORY})`;
+  const own = `${outside.join("・")}が独自に持つもの (openkk の外)`;
+  const none = `外部に接続しない (${MEMORY})`;
   return [
     outside.length === 0
       ? null
@@ -704,7 +704,7 @@ function routeSvg(model, modules, standalone) {
     ...ROWS.map((row, index) =>
       rowLabel(ys[index + 1], KINDS[row.kind], namesOf(row)),
     ),
-    rowLabel(endY, "帳簿の置き場", null),
+    rowLabel(endY, "帳簿の保存先", null),
   ].join("");
   const paths = routes
     .map(
@@ -732,7 +732,7 @@ function routeSvg(model, modules, standalone) {
     .join("");
   const caption = escapeHtml(
     `${[
-      "製品ごとに 1 列で、上の製品から下の帳簿の置き場まで、呼ばれる順に通るモジュールを縦の線で描いた図",
+      "製品ごとに 1 列で、上の製品から下の帳簿の保存先まで、呼ばれる順に通るモジュールを縦の線で描いた図",
       ...items.map((item) => item.spoken),
     ].join("。")}。`,
   );
@@ -806,7 +806,7 @@ function notesOf(model, modules, ports) {
       joined(
         " は",
         summaries(item.label, null),
-        "をつなぐ。帳簿までの線には入れていない。",
+        "を接続する。帳簿までの線には含めていない。",
       ),
     ]);
   const doubled = model
@@ -823,7 +823,7 @@ function notesOf(model, modules, ports) {
         front.label,
         "が使う",
         summaries(item.label, front.core),
-        "も受け持つ。製品がつなぐ。",
+        "も担当する。製品が接続する。",
       ),
     ]);
   const shared = modules
@@ -948,7 +948,7 @@ const PAGE_STYLE = `${ROUTE_VARIABLES}${ROUTE_STYLE}
 `;
 
 const LEAD =
-  "製品ごとに 1 列で、上の製品から下の帳簿の置き場まで、呼ばれる順に通るモジュールを縦の線で描いた。何列にもまたがるモジュールは、その列の製品が共通して使う。";
+  "製品ごとに 1 列で、上の製品から下の帳簿の保存先まで、呼ばれる順に通るモジュールを縦の線で描いた。何列にもまたがるモジュールは、その列の製品が共通して使う。";
 
 function prepared(modules, externals, ports) {
   validate(modules, externals, ports);
@@ -985,7 +985,7 @@ body { background: var(--paper); color: var(--ink); font-family: system-ui, -app
 </head>
 <body>
 <div class="graph">
-<h2>製品ごとの道すじ</h2>
+<h2>製品ごとの経路</h2>
 <p class="lead">${escapeHtml(LEAD)}</p>
 <div class="scroll">${routeSvg(model, modules, false)}</div>
 <ul class="notes">${notes}</ul>

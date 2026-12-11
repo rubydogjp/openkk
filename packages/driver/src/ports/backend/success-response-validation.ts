@@ -299,6 +299,11 @@ function isFixedAsset(value: unknown): boolean {
     ["active", "sold", "disposed", "retired"].includes(String(value.status)) &&
     (value.disposalPrice === null ||
       isNonNegativeSafeInteger(value.disposalPrice)) &&
+    (!("acquisitionPaidFrom" in value) ||
+      value.acquisitionPaidFrom === null ||
+      ["bank", "cash", "payable", "owner"].includes(
+        String(value.acquisitionPaidFrom),
+      )) &&
     (!("disposalProceedsTo" in value) ||
       value.disposalProceedsTo === null ||
       ["bank", "cash", "owner", "receivable"].includes(

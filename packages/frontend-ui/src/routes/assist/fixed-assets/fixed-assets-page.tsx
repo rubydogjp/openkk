@@ -166,6 +166,9 @@ export function FixedAssetsPage() {
           masterSetId={currentFiscalPeriod.masterSetId}
           periodEndDate={currentFiscalPeriod.endDate}
           previewAsOf={previewAsOf}
+          savedEntries={entriesState.listFiscalPeriodEntries(
+            currentFiscalPeriod.id,
+          )}
           accountOptions={
             fixedAssetAccountOptions.some(
               (option) => option.id === drawerAsset.bookAccountId,
@@ -247,6 +250,9 @@ export function FixedAssetsPage() {
           masterSetId={currentFiscalPeriod.masterSetId}
           periodEndDate={currentFiscalPeriod.endDate}
           previewAsOf={previewAsOf}
+          savedEntries={entriesState.listFiscalPeriodEntries(
+            currentFiscalPeriod.id,
+          )}
           accountOptions={fixedAssetAccountOptions}
           onClose={() => setNewAssetDraft(null)}
           onSave={async (draft) => {

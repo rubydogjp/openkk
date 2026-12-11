@@ -37,6 +37,7 @@ import type {
   OpenkkDbPort,
 } from "../ports/index.js";
 import {
+  archiveEntryIndexesOf,
   normalizeArchiveImportInput,
   type UnvalidatedFiscalPeriodArchive,
 } from "./archive-import.js";
@@ -45,7 +46,10 @@ import { createLocalAuthUsecase } from "./local-auth.js";
 export type CarryoverFromUnvalidatedArchiveInput = Omit<
   FiscalPeriodCarryoverFromArchiveDbApplyInput,
   "archive" | "reversalEntryIndexes"
-> & { archive: UnvalidatedFiscalPeriodArchive };
+> & {
+  archive: UnvalidatedFiscalPeriodArchive;
+  reversalEntryIds: string[] | null;
+};
 
 export function createEngineUsecases(db: OpenkkDbPort) {
   return {
@@ -218,11 +222,18 @@ function createFiscalPeriodsUsecase(db: OpenkkDbPort) {
       id: string,
       input: CarryoverFromUnvalidatedArchiveInput,
     ) {
+      if (input.reversalEntryIds != null) {
+        assertUniqueReversalEntryIds(input.reversalEntryIds);
+      }
       await requireOwnedFiscalPeriod(db, userId, id);
+      const archive = normalizeArchiveImportInput(input.archive);
       return db.fiscalPeriods.applyCarryoverFromArchive(id, {
-        archive: normalizeArchiveImportInput(input.archive),
+        archive,
         carryBalances: input.carryBalances,
-        reversalEntryIndexes: null,
+        reversalEntryIndexes:
+          input.reversalEntryIds == null
+            ? null
+            : archiveEntryIndexesOf(input.archive, input.reversalEntryIds),
         carryFixedAssets: input.carryFixedAssets,
       });
     },

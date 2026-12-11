@@ -46,6 +46,7 @@ export function createFixedAssetsDb(db: SqlDb): FixedAssetsDb {
         name: input.name,
         acquisitionDate: input.acquisitionDate,
         acquisitionCost: input.acquisitionCost,
+        acquisitionPaidFrom: input.acquisitionPaidFrom,
         usefulLife: input.usefulLife,
         depreciationMethod: input.depreciationMethod,
         depreciationRate: input.depreciationRate,

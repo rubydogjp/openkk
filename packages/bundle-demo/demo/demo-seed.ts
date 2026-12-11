@@ -126,6 +126,7 @@ function fixedAssetItemToApiRecord(
     name: item.name,
     acquisitionDate: item.acquisitionDate,
     acquisitionCost: item.acquisitionCost,
+    acquisitionPaidFrom: null,
     usefulLife: item.usefulLife,
     depreciationMethod: "straight_line",
     depreciationRate: item.depreciationRate,

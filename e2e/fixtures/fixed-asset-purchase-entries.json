@@ -1,0 +1,20 @@
+{
+  "schema": "openkk-journal-v1",
+  "entries": [
+    {
+      "localId": "purchase-by-hand-2026-05",
+      "date": "2026-05-10",
+      "debit": "工具器具備品",
+      "debitType": "asset",
+      "debitAmount": "300000",
+      "credit": "普通預金",
+      "creditType": "asset",
+      "creditAmount": "300000",
+      "description": "複合機の購入 (手入力の仕訳)",
+      "partner": "",
+      "businessRate": "100",
+      "taxCategory": "課税 10%",
+      "businessCategory": "対象外"
+    }
+  ]
+}

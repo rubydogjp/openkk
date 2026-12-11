@@ -62,6 +62,7 @@ describe("long text in an archive zip of an earlier version", () => {
         name: text,
         acquisitionDate: period.startDate,
         acquisitionCost: 120_000,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         depreciationRate: 0.25,

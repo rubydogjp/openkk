@@ -234,6 +234,7 @@ describe("backend-api refuses U+0000 at every entrance", () => {
         api.fiscalPeriods.applyCarryoverFromArchive("fp-unopened", {
           archive: archiveInput(`2025${NUL}年分`, NO_OPENING),
           carryBalances: true,
+          reversalEntryIds: null,
           carryFixedAssets: false,
         }),
     },
@@ -244,6 +245,7 @@ describe("backend-api refuses U+0000 at every entrance", () => {
           name: `パソコン${NUL}`,
           acquisitionDate: "2026-04-01",
           acquisitionCost: 180000,
+          acquisitionPaidFrom: null,
           usefulLife: 4,
           depreciationMethod: "straight_line",
           openingBookValue: null,

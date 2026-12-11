@@ -338,6 +338,7 @@ function assetInput(name: string) {
     name,
     acquisitionDate: "2026-04-01",
     acquisitionCost: 200000,
+    acquisitionPaidFrom: null,
     usefulLife: 4,
     depreciationMethod: "straight_line" as const,
     depreciationRate: 0.25,

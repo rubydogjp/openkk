@@ -401,13 +401,13 @@ describe("computeFsAggregate", () => {
       profitAndLoss: PROFIT_AND_LOSS,
       openingBalanceLines: [],
       entries: [
-        expenseEntry("会議費", "6,000"), // 名前付き行(25)へ
+        expenseEntry("会議費", "6,000"),
         expenseEntry("新聞図書費", "5,000"),
         expenseEntry("支払手数料", "4,000"),
         expenseEntry("諸会費", "3,000"),
         expenseEntry("研究開発費", "2,000"),
         expenseEntry("寄付金", "1,000"),
-        expenseEntry("リース料", "700"), // スロット超過 → 雑費へ
+        expenseEntry("リース料", "700"),
         expenseEntry("雑費", "500"),
       ],
     });
@@ -483,8 +483,8 @@ describe("computeFsAggregate", () => {
         assetEntry("保証金", "50,000"),
         assetEntry("出資金", "40,000"),
         assetEntry("電話加入権", "30,000"),
-        assetEntry("立替金", "20,000"), // スロット超過 → その他へ
-        assetEntry("仮払金", "10,000"), // スロット超過 → その他へ
+        assetEntry("立替金", "20,000"),
+        assetEntry("仮払金", "10,000"),
       ],
     });
 

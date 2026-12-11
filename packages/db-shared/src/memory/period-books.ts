@@ -288,6 +288,7 @@ function archiveOf(
       name: asset.name,
       acquisitionDate: asset.acquisitionDate,
       acquisitionCost: asset.acquisitionCost,
+      acquisitionPaidFrom: asset.acquisitionPaidFrom,
       usefulLife: asset.usefulLife,
       depreciationMethod: asset.depreciationMethod,
       depreciationRate: asset.depreciationRate,

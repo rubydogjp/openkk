@@ -40,7 +40,7 @@ function fakeParts() {
       },
     ),
   };
-  const settings = {
+  const config = {
     lockName: LOCK_NAME,
     moveIntoStore: vi.fn(async (into: BookStore) => {
       steps.push(into === store ? "move into the store" : "move elsewhere");
@@ -49,7 +49,7 @@ function fakeParts() {
   };
   return {
     parts,
-    settings,
+    config,
     steps,
     books,
     removeFiscalPeriod: (id: string) => removed(id),
@@ -58,10 +58,10 @@ function fakeParts() {
 
 describe("opening the books kept in the browser", () => {
   it("holds the lock, asks to keep the books, moves the previous version's data into the store and only then opens the books", async () => {
-    const { parts, settings, steps, books } = fakeParts();
+    const { parts, config, steps, books } = fakeParts();
 
     const opened = await createInAppBooksBoot(parts).openInOrder(
-      settings,
+      config,
       () => {},
     );
 
@@ -76,23 +76,23 @@ describe("opening the books kept in the browser", () => {
   });
 
   it("holds the lock once for the page, and holds it again after holding it failed", async () => {
-    const { parts, settings } = fakeParts();
+    const { parts, config } = fakeParts();
     const boot = createInAppBooksBoot(parts);
     parts.lock.hold.mockRejectedValueOnce(new Error("no locks here"));
 
-    await expect(boot.openInOrder(settings, () => {})).rejects.toThrow(
+    await expect(boot.openInOrder(config, () => {})).rejects.toThrow(
       "no locks here",
     );
-    await boot.openInOrder(settings, () => {});
-    await boot.openInOrder(settings, () => {});
+    await boot.openInOrder(config, () => {});
+    await boot.openInOrder(config, () => {});
 
     expect(parts.lock.hold).toHaveBeenCalledTimes(2);
   });
 
   it("hands on the removals of fiscal periods that came before anyone followed them, then the later ones", async () => {
-    const { parts, settings, removeFiscalPeriod } = fakeParts();
+    const { parts, config, removeFiscalPeriod } = fakeParts();
     const opened = await createInAppBooksBoot(parts).openInOrder(
-      settings,
+      config,
       () => {},
     );
     const followed: string[] = [];

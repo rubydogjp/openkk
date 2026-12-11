@@ -9,7 +9,7 @@ import { inAppBookStore } from "./in-app-book-store.js";
 import { openInAppBooks } from "./in-app-books.js";
 import { requestBrowserPersistentStorage } from "./persistent-storage.js";
 
-export type InAppBooksBootSettings<Moved> = {
+export type InAppBooksBootConfig<Moved> = {
   lockName: string;
   moveIntoStore(
     store: BookStore,
@@ -36,7 +36,7 @@ export function createInAppBooksBoot(
   dependencies: InAppBooksBootDependencies,
 ): {
   openInOrder<Moved>(
-    settings: InAppBooksBootSettings<Moved>,
+    config: InAppBooksBootConfig<Moved>,
     onWaitingForAnotherTab: () => void,
   ): Promise<OpenedInAppBooks<Moved>>;
 } {
@@ -59,10 +59,10 @@ export function createInAppBooksBoot(
   }
 
   return {
-    async openInOrder(settings, onWaitingForAnotherTab) {
-      await holdLockOnce(settings.lockName, onWaitingForAnotherTab);
+    async openInOrder(config, onWaitingForAnotherTab) {
+      await holdLockOnce(config.lockName, onWaitingForAnotherTab);
       void dependencies.requestPersistentStorage();
-      const moved = await settings.moveIntoStore(
+      const moved = await config.moveIntoStore(
         dependencies.store,
         onWaitingForAnotherTab,
       );
@@ -96,10 +96,10 @@ const browserInAppBooksBoot = createInAppBooksBoot({
 });
 
 export function openInAppBooksInOrder<Moved>(
-  settings: InAppBooksBootSettings<Moved>,
+  config: InAppBooksBootConfig<Moved>,
   onWaitingForAnotherTab: () => void,
 ): Promise<OpenedInAppBooks<Moved>> {
-  return browserInAppBooksBoot.openInOrder(settings, onWaitingForAnotherTab);
+  return browserInAppBooksBoot.openInOrder(config, onWaitingForAnotherTab);
 }
 
 type Boot<Result> = {

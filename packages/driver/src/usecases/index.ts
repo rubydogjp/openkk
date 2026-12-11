@@ -17,6 +17,10 @@ export * from "./entries/account-options.js";
 export * from "./entries/journal-file.js";
 
 export * from "./assist/assist-store.js";
+export {
+  fixedAssetDraftToCreateInput,
+  fixedAssetDraftToPatch,
+} from "./assist/assist-state-helpers.js";
 
 export * from "./book-files/book-files.js";
 export * from "./book-files/book-import-review.js";

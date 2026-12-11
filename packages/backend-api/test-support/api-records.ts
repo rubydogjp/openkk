@@ -63,6 +63,7 @@ export function fixedAsset(
     name: "asset",
     acquisitionDate: "2026-01-01",
     acquisitionCost: 120_000,
+    acquisitionPaidFrom: null,
     usefulLife: 4,
     depreciationMethod: "straight_line",
     depreciationRate: 0.25,

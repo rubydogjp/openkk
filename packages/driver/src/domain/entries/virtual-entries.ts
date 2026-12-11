@@ -1,6 +1,7 @@
 import {
   fixedAssetStatusRequiresDisposal,
   type FixedAsset,
+  type FixedAssetAcquisitionPaidFrom,
   type FixedAssetDisposalProceedsTo,
 } from "../assist/fixed-asset-data.js";
 import {
@@ -44,7 +45,17 @@ const DISPOSAL_PROCEEDS_ACCOUNT_IDS: Record<
   owner: OWNER_WITHDRAWAL_ACCOUNT_ID,
   receivable: "acct_accrued_revenue",
 };
+const ACQUISITION_PAYMENT_ACCOUNT_IDS: Record<
+  FixedAssetAcquisitionPaidFrom,
+  string
+> = {
+  bank: "acct_bank",
+  cash: "acct_cash",
+  payable: "acct_accrued_expense",
+  owner: OWNER_LOAN_ACCOUNT_ID,
+};
 const TAXABLE_SALE_TAX_CATEGORY_ID = "tax_10";
+const TAXABLE_PURCHASE_TAX_CATEGORY_ID = "tax_10";
 
 export function isMaterializedVirtualEntry(entry: {
   localId: string | null;
@@ -190,21 +201,25 @@ function fixedAssetEntries(
   names: MasterSetNames,
 ): EntryRecord[] {
   if (!isDepreciatedByTheLedger(asset)) return [];
+  const purchase = buildPurchaseEntries({ asset, names });
   const dateText = fixedAssetStatusRequiresDisposal(asset.status)
     ? asset.disposalDate
     : periodEndDate;
-  if (dateText == null || parseIsoLocalDate(dateText) == null) return [];
+  if (dateText == null || parseIsoLocalDate(dateText) == null) return purchase;
   const { depreciation, bookValue } = computeFixedAssetPeriodDepreciation(
     depreciationTermsOf(asset),
     periodStartDate,
     dateText,
   );
-  const entries = buildDepreciationEntries({
-    asset,
-    depreciation,
-    dateText,
-    names,
-  });
+  const entries = [
+    ...purchase,
+    ...buildDepreciationEntries({
+      asset,
+      depreciation,
+      dateText,
+      names,
+    }),
+  ];
   if (fixedAssetStatusRequiresDisposal(asset.status)) {
     entries.push(
       ...(asset.status === "sold"
@@ -230,7 +245,11 @@ export function fixedAssetDepreciationLocalId(assetId: string): string {
 
 const FIXED_ASSET_DEPRECIATION_LOCAL_ID_PREFIX =
   fixedAssetDepreciationLocalId("");
-const FIXED_ASSET_DISPOSAL_RECORD_ID_PREFIXES = ["sale-", "retire-"];
+const FIXED_ASSET_DISPOSAL_RECORD_ID_PREFIXES = [
+  "purchase-",
+  "sale-",
+  "retire-",
+];
 
 export function depreciatedFixedAssetIdOf(localId: string): string | null {
   if (!localId.startsWith(FIXED_ASSET_DEPRECIATION_LOCAL_ID_PREFIX)) {
@@ -245,6 +264,39 @@ export function depreciatedFixedAssetIdOf(localId: string): string | null {
     )
     ? null
     : assetId;
+}
+
+function buildPurchaseEntries(input: {
+  asset: FixedAsset;
+  names: MasterSetNames;
+}): EntryRecord[] {
+  const { asset } = input;
+  if (asset.acquisitionPaidFrom == null) return [];
+  return buildFixedAssetEntriesFromLines({
+    recordId: `virtual-fixed-asset-purchase-${asset.id}`,
+    date: asset.acquisitionDate,
+    description: fixedAssetDescription(asset.name, "の購入"),
+    businessRate: asset.businessRate,
+    fiscalPeriodId: asset.fiscalPeriodId,
+    taxCategoryId: TAXABLE_PURCHASE_TAX_CATEGORY_ID,
+    names: input.names,
+    debits: [
+      {
+        accountName: asset.accountName,
+        accountType: "asset",
+        bookAccountId: asset.bookAccountId,
+        amount: asset.acquisitionCost,
+      },
+    ],
+    credits: [
+      {
+        ...input.names.account(
+          ACQUISITION_PAYMENT_ACCOUNT_IDS[asset.acquisitionPaidFrom],
+        ),
+        amount: asset.acquisitionCost,
+      },
+    ],
+  });
 }
 
 function buildDepreciationEntries(input: {

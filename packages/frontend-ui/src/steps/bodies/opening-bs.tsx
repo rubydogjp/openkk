@@ -439,7 +439,7 @@ export function OpeningBsBody({
         <FormMessageSlot tone="note" id={null}>
           {!isEditing || fixedAssetGaps.length === 0
             ? null
-            : `固定資産の台帳では、期首の帳簿価額は ${fixedAssetGaps
+            : `補助 > 固定資産 では、期首の未償却残高は ${fixedAssetGaps
                 .map(
                   ({ label, bookValue }) =>
                     `${openingRowDisplayLabel(balanceSheet, label)} ${formatAmount(bookValue)}`,

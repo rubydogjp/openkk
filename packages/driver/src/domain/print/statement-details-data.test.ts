@@ -23,6 +23,7 @@ function asset(overrides: Partial<FixedAsset>): FixedAsset {
     status: "active",
     acquisitionDate: "2026-04-10",
     acquisitionCost: 240_000,
+    acquisitionPaidFrom: null,
     usefulLife: 4,
     depreciationRate: 0.25,
     openingBookValue: null,
@@ -195,6 +196,7 @@ describe("computeStatementDetails", () => {
           bookAccountId: "acct_vehicle",
           acquisitionDate: "2023-01-01",
           acquisitionCost: 1_200_000,
+          acquisitionPaidFrom: null,
           usefulLife: 6,
           depreciationRate: 0.167,
           openingBookValue: 598_800,
@@ -207,6 +209,7 @@ describe("computeStatementDetails", () => {
           name: "店舗",
           acquisitionDate: "2007-03-31",
           acquisitionCost: 3_000_000,
+          acquisitionPaidFrom: null,
           usefulLife: 22,
           depreciationRate: 0.046,
           openingBookValue: 1_200_000,
@@ -376,6 +379,7 @@ describe("computeStatementDetails of a closed period imported from an archive", 
         bookAccountId: "acct_building",
         acquisitionDate: "2005-06-01",
         acquisitionCost: 3_000_000,
+        acquisitionPaidFrom: null,
         usefulLife: 22,
         depreciationRate: 0.046,
         openingBookValue: 1_500_000,
@@ -579,5 +583,29 @@ describe("buildStatementDetailsBody", () => {
     expect(html).toContain("減価償却費の計算 (別紙明細)");
     expect(html).toContain("資産8");
     expect(html).toContain("− 3 −");
+  });
+
+  it("prints the depreciation booked by hand in one row of other assets", () => {
+    const html = buildStatementDetailsBody(
+      detailsOf({
+        entries: [
+          entryRecord({
+            date: "2026-12-31",
+            debit: "減価償却費",
+            debitType: "expense",
+            debitAmount: "50,001",
+            credit: "建物",
+            creditType: "asset",
+            creditAmount: "50,001",
+          }),
+        ],
+        assets: [],
+      }),
+      heading,
+    );
+
+    expect(html).toContain("その他の資産");
+    expect(html).toContain("仕訳で入れた分");
+    expect(html).not.toContain("台帳");
   });
 });

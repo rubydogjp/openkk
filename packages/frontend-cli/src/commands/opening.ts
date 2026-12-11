@@ -1,5 +1,6 @@
 import {
   balanceAccountLabel,
+  buildNextFiscalPeriodSuggestion,
   type BalanceSheetLayout,
   balanceSheetLayoutOf,
   balanceSheetRowLabel,
@@ -37,7 +38,15 @@ import {
   requireFiscalPeriod,
   type CliCommandContext,
 } from "../command-context.js";
-import { countReversalCandidates, tellReversalCandidates } from "./records.js";
+import {
+  chooseReversals,
+  loadReversalCandidates,
+  tellReversalCandidates,
+  ALL_REVERSALS,
+  NO_REVERSALS,
+  parseReversalsOption,
+  shellWord,
+} from "./records.js";
 
 const ASSET_SIDE_LABEL = "資産";
 const LIABILITY_AND_EQUITY_SIDE_LABEL = "負債・純資産";
@@ -47,10 +56,19 @@ const AMOUNT_ARGUMENT = new RegExp(
   `^[${NEGATIVE_AMOUNT_SIGNS}]?(?:[1-9]\\d*|[1-9]\\d{0,2}(?:,\\d{3})+)$`,
 );
 export const CARRY_ITEM_BALANCES = "bs";
+const CARRY_ITEM_REVERSALS = "reversals";
 const CARRY_ITEM_FIXED_ASSETS = "fixed-assets";
-const CARRY_ITEMS = new Set([CARRY_ITEM_BALANCES, CARRY_ITEM_FIXED_ASSETS]);
+const CARRY_ITEMS = new Set([
+  CARRY_ITEM_BALANCES,
+  CARRY_ITEM_REVERSALS,
+  CARRY_ITEM_FIXED_ASSETS,
+]);
 
-type CarryItems = { balances: boolean; fixedAssets: boolean };
+type CarryItems = {
+  balances: boolean;
+  reversals: boolean;
+  fixedAssets: boolean;
+};
 
 export async function runOpeningCommand(
   context: CliCommandContext,
@@ -67,15 +85,24 @@ export async function runOpeningCommand(
         output.json(period.opening.balanceLines);
         return;
       }
+      const rows = await openingRowsOf(backend, period);
       if (period.opening.balanceLines.length === 0) {
         output.line(
           period.openingBalancesCompleted
             ? "期首のBSは空で保存されています"
             : "期首のBSはまだ入力されていません",
         );
+        const namesOf = (labels: readonly string[]) =>
+          labels
+            .map((label) => openingRowDisplayLabel(rows.balanceSheet, label))
+            .join("・");
+        output.lines([
+          "入れられる行 (opening set <期間id> 行=金額 ...):",
+          `  ${ASSET_SIDE_LABEL}: ${namesOf(rows.assetLabels)}`,
+          `  ${LIABILITY_AND_EQUITY_SIDE_LABEL}: ${namesOf(rows.liabilityLabels)}`,
+        ]);
         return;
       }
-      const rows = await openingRowsOf(backend, period);
       const amounts = buildOpeningRowAmounts(
         rows.balanceSheet,
         period.opening.balanceLines,
@@ -145,31 +172,32 @@ export async function runOpeningCommand(
       return;
     }
     case "carry": {
-      if (options.from == null) {
-        throw new CliUsageError(
-          "引き継ぎ元の帳簿ファイルを --from で指定してください",
-        );
-      }
-      const chosenItems = parseCarryItems(options.items);
+      const chosenItems = parseCarryItems(options.items, options.reversals);
       const target = await requireFiscalPeriod(backend, periodId ?? null);
       const fixedAssetsBeforeTarget = fixedAssetsReplacedByCarryover(
         await backend.fixedAssets.getAll(target.id),
         target,
       ).length;
-      const items = chosenItems ?? defaultCarryItems(fixedAssetsBeforeTarget);
-      const sourceBook = await openExistingBook(
-        context,
-        context.files.resolve(options.from),
-      );
+      const items =
+        chosenItems ??
+        defaultCarryItems(fixedAssetsBeforeTarget, options.reversals != null);
+      const sourceBook =
+        options.from == null
+          ? null
+          : await openExistingBook(
+              context,
+              context.files.resolve(options.from),
+            );
       try {
-        const source = await requireCarryoverSource(
-          sourceBook.backend,
-          options.fromPeriod,
-        );
-        const reversalCandidates = await countReversalCandidates(
-          sourceBook.backend,
-          source,
-        );
+        const sourceBackend = sourceBook?.backend ?? backend;
+        const source =
+          sourceBook == null
+            ? await requirePeriodJustBefore(backend, target, options.fromPeriod)
+            : await requireCarryoverSource(sourceBackend, options.fromPeriod);
+        const candidates = await loadReversalCandidates(sourceBackend, source);
+        const chosen = items.reversals
+          ? (chooseReversals(candidates, options.reversals) ?? [])
+          : null;
         const replaced = describeReplacedItems(
           target,
           items,
@@ -180,43 +208,59 @@ export async function runOpeningCommand(
             `引き継ぐと今の${replaced.join("と")}を消して、引き継ぎ元の内容に入れ替えます。入れ替えるときは --yes を付けてください。`,
           );
         }
-        const updated = await backend.fiscalPeriods.applyCarryoverFromArchive(
-          target.id,
-          {
-            archive: await loadFiscalPeriodArchivePayload(
-              sourceBook.backend,
-              source,
-              context.today(),
-            ),
-            carryBalances: items.balances,
-            carryFixedAssets: items.fixedAssets,
-          },
-        );
+        const updated =
+          sourceBook == null
+            ? await backend.fiscalPeriods.applyCarryover(target.id, {
+                sourceFiscalPeriodId: source.id,
+                carryBalances: items.balances,
+                reversalEntryIds: chosen,
+                carryFixedAssets: items.fixedAssets,
+              })
+            : await backend.fiscalPeriods.applyCarryoverFromArchive(target.id, {
+                archive: await loadFiscalPeriodArchivePayload(
+                  sourceBook.backend,
+                  source,
+                  context.today(),
+                ),
+                carryBalances: items.balances,
+                reversalEntryIds: chosen,
+                carryFixedAssets: items.fixedAssets,
+              });
         const leftFixedAssetsInPlace =
           options.items == null && !items.fixedAssets;
         if (options.json) {
           output.json({
             fiscalPeriod: updated,
             carriedBalances: items.balances,
+            carriedReversals: items.reversals,
             carriedFixedAssets: items.fixedAssets,
             fixedAssetsLeftInPlace: leftFixedAssetsInPlace
               ? fixedAssetsBeforeTarget
               : 0,
-            reversalCandidates,
+            reversalCandidates: candidates.length,
           });
           return;
         }
         output.line(
           `引き継ぎました: ${source.name} → ${updated.name} (${carriedItemLabels(items).join("・")})`,
         );
-        tellReversalCandidates(output, reversalCandidates);
+        tellReversalCandidates(
+          output,
+          candidates,
+          chosen,
+          target.opening.journals.length,
+        );
         if (leftFixedAssetsInPlace) {
           output.line(
-            `固定資産は引き継いでいません。この期間より前に買った固定資産が ${fixedAssetsBeforeTarget} 件あり、引き継ぐとそれを消して入れ替えるためです。入れ替えるときは --items ${CARRY_ITEM_BALANCES},${CARRY_ITEM_FIXED_ASSETS} を付けてください。`,
+            `固定資産は引き継いでいません。この期間より前に買った固定資産が ${fixedAssetsBeforeTarget} 件あり、引き継ぐとそれを消して入れ替えるためです。入れ替えるときは ${
+              options.reversals == null
+                ? `--items ${CARRY_ITEM_BALANCES},${CARRY_ITEM_FIXED_ASSETS}`
+                : `--items ${CARRY_ITEM_BALANCES},${CARRY_ITEM_REVERSALS},${CARRY_ITEM_FIXED_ASSETS} --reversals ${shellWord(options.reversals)}`
+            } を付けてください。`,
           );
         }
       } finally {
-        sourceBook.close();
+        sourceBook?.close();
       }
       return;
     }
@@ -229,11 +273,22 @@ export async function runOpeningCommand(
   }
 }
 
-function defaultCarryItems(fixedAssetsBeforeTarget: number): CarryItems {
-  return { balances: true, fixedAssets: fixedAssetsBeforeTarget === 0 };
+function defaultCarryItems(
+  fixedAssetsBeforeTarget: number,
+  reversals: boolean,
+): CarryItems {
+  return {
+    balances: true,
+    reversals,
+    fixedAssets: fixedAssetsBeforeTarget === 0,
+  };
 }
 
-export function parseCarryItems(input: string | null): CarryItems | null {
+export function parseCarryItems(
+  input: string | null,
+  reversals: string | null,
+): CarryItems | null {
+  if (reversals != null) parseReversalsOption(reversals);
   if (input == null) return null;
   const names = input.split(",").map((name) => name.trim());
   const unknown = names.filter((name) => !CARRY_ITEMS.has(name));
@@ -242,15 +297,28 @@ export function parseCarryItems(input: string | null): CarryItems | null {
       `--items には ${[...CARRY_ITEMS].join(" / ")} をカンマ区切りで指定してください: ${input}`,
     );
   }
-  return {
+  const items = {
     balances: names.includes(CARRY_ITEM_BALANCES),
+    reversals: names.includes(CARRY_ITEM_REVERSALS),
     fixedAssets: names.includes(CARRY_ITEM_FIXED_ASSETS),
   };
+  if (items.reversals && reversals == null) {
+    throw new CliUsageError(
+      `--items に ${CARRY_ITEM_REVERSALS} を入れるときは、--reversals で仕訳番号を指定してください (全部なら ${ALL_REVERSALS}、消すなら ${NO_REVERSALS})`,
+    );
+  }
+  if (!items.reversals && reversals != null) {
+    throw new CliUsageError(
+      `--reversals を付けるときは --items に ${CARRY_ITEM_REVERSALS} も入れてください`,
+    );
+  }
+  return items;
 }
 
 function carriedItemLabels(items: CarryItems): string[] {
   return [
     ...(items.balances ? ["期首のBS"] : []),
+    ...(items.reversals ? ["再振替"] : []),
     ...(items.fixedAssets ? ["固定資産"] : []),
   ];
 }
@@ -261,11 +329,13 @@ function describeReplacedItems(
   fixedAssetsBeforeTarget: number,
 ): string[] {
   const balanceLineCount = target.opening.balanceLines.length;
+  const reversalCount = items.reversals ? target.opening.journals.length : 0;
   const fixedAssetCount = items.fixedAssets ? fixedAssetsBeforeTarget : 0;
   return [
     ...(items.balances && balanceLineCount > 0
       ? [`期首のBS ${balanceLineCount} 行`]
       : []),
+    ...(reversalCount > 0 ? [`再振替 ${reversalCount} 件`] : []),
     ...(fixedAssetCount > 0 ? [`固定資産 ${fixedAssetCount} 件`] : []),
   ];
 }
@@ -429,6 +499,42 @@ function requireOpeningRow(
   }
   throw cliRefusal(
     `期首のBSに「${name}」の行はありません。行は ${all.map((row) => openingRowDisplayLabel(rows.balanceSheet, row.label)).join("・")} です。`,
+  );
+}
+
+async function requirePeriodJustBefore(
+  backend: OpenkkBackendPort,
+  target: FiscalPeriodApiRecord,
+  periodId: string | null,
+): Promise<FiscalPeriodApiRecord> {
+  if (periodId != null) {
+    const source = await requireFiscalPeriod(backend, periodId);
+    if (!endsTheDayBefore(source, target)) {
+      throw cliRefusal(
+        `${source.name} は ${target.name} のすぐ前の期間ではありません。同じ帳簿からは、終了日の翌日から ${target.name} が始まる期間だけ引き継げます。`,
+      );
+    }
+    return source;
+  }
+  const source = (await backend.fiscalPeriods.getAll()).find((period) =>
+    endsTheDayBefore(period, target),
+  );
+  if (source == null) {
+    throw cliRefusal(
+      `この帳簿に ${target.name} のすぐ前の期間 (${target.startDate} の前の日に終わる期間) がありません。別の帳簿ファイルから引き継ぐときは --from を付けてください。`,
+    );
+  }
+  return source;
+}
+
+function endsTheDayBefore(
+  source: FiscalPeriodApiRecord,
+  target: FiscalPeriodApiRecord,
+): boolean {
+  return (
+    source.id !== target.id &&
+    buildNextFiscalPeriodSuggestion(source.endDate).startDate ===
+      target.startDate
   );
 }
 

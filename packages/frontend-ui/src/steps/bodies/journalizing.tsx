@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   AppError,
+  fixedAssetPurchaseMismatches,
+  fixedAssetPurchaseMismatchMessage,
   isFiscalPeriodUnfinished,
   unfinishedPeriodNotice,
   usualPreClosingTimeOf,
@@ -12,9 +14,11 @@ import {
 import { AppErrorText } from "../../shared/app-error-text.js";
 import {
   useOpenkkAppState,
+  useOpenkkAssist,
   useOpenkkCallout,
   useOpenkkClosing,
   useOpenkkConfig,
+  useOpenkkEntries,
   useOpenkkToday,
 } from "../../bindings/index.js";
 import { fontSize, fontWeight, palette } from "../../shared/design-tokens.js";
@@ -38,6 +42,7 @@ import { usePeriodScopedError } from "../period-scoped-error.js";
 import { announce } from "../../shared/announce.js";
 
 const MONTHLY_TREND_HEADING = "月ごとの推移";
+const FIXED_ASSETS_SCREEN = "補助 > 固定資産";
 
 export function JournalizingBody({
   onSwitchToStep,
@@ -54,7 +59,24 @@ export function JournalizingBody({
   const appState = useOpenkkAppState();
   const closingApi = useOpenkkClosing();
   const preClosingHint = useOpenkkCallout("stepJournalizingPreClosingHint");
+  const entriesState = useOpenkkEntries();
+  const assistState = useOpenkkAssist();
   const currentFiscalPeriod = appState.currentFiscalPeriod;
+  const purchaseMismatchNotice =
+    currentFiscalPeriod == null ||
+    !entriesState.isFiscalPeriodLoaded(currentFiscalPeriod.id) ||
+    !assistState.areFixedAssetsLoaded(currentFiscalPeriod.id)
+      ? []
+      : fixedAssetPurchaseMismatchMessage(
+          fixedAssetPurchaseMismatches({
+            assets: assistState.listFixedAssets(currentFiscalPeriod.id),
+            entries: entriesState.listFiscalPeriodEntries(
+              currentFiscalPeriod.id,
+            ),
+            periodStartDate: currentFiscalPeriod.startDate,
+          }),
+          FIXED_ASSETS_SCREEN,
+        );
   const [screenError, setScreenError] = usePeriodScopedError(
     currentFiscalPeriod?.id ?? null,
   );
@@ -249,6 +271,13 @@ export function JournalizingBody({
                 >
                   {`${usualPreClosingTime}に今期の取引が全て確定したら仮締めを実行してください。`}
                 </div>
+              ) : null}
+              {!editingLocked && purchaseMismatchNotice.length > 0 ? (
+                <StepCallout tone="warning">
+                  {purchaseMismatchNotice.map((line) => (
+                    <div key={line}>{line}</div>
+                  ))}
+                </StepCallout>
               ) : null}
               {preClosingHint != null ? (
                 <StepCallout tone="info">{preClosingHint}</StepCallout>

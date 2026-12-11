@@ -351,9 +351,11 @@ describe("assets outside the ledger", () => {
         bookAccountId: null,
       }),
     ).toBe(true);
-    expect(assetOutsideTheLedgerNotice(oldStore)).toContain("旧定額法");
+    expect(assetOutsideTheLedgerNotice(oldStore)).toBe(
+      "2007 年 3 月 31 日以前に取得した資産 (旧定額法) なので、償却費と売却・廃棄の仕訳は自動で入らず、次の期間へも引き継ぎません。償却費と売却・廃棄は仕訳で入れてください。",
+    );
     expect(assetOutsideTheLedgerNotice(land)).toBe(
-      "「土地」は減価償却しない科目なので、台帳では売却・廃棄の仕訳を作らず、次の期間へも引き継ぎません。売却・廃棄は仕訳で入れてください。",
+      "「土地」は減価償却しない科目なので、売却・廃棄の仕訳は自動で入らず、次の期間へも引き継ぎません。売却・廃棄は仕訳で入れてください。",
     );
     const snapshotOf = (asset: {
       acquisitionDate: string;

@@ -1,6 +1,8 @@
 import {
   buildFinalClosingPayload,
   fiscalPeriodPhaseLabel,
+  fixedAssetPurchaseMismatches,
+  fixedAssetPurchaseMismatchMessage,
   isFiscalPeriodUnfinished,
   loadFiscalPeriodReportInput,
   loadJournalMaster,
@@ -14,6 +16,7 @@ import {
 } from "../command-context.js";
 
 const CLOSING_SUBCOMMANDS = new Set(["pre", "cancel", "final"]);
+const FIXED_ASSETS_COMMAND = "fixed-assets";
 
 export async function runClosingCommand(
   context: CliCommandContext,
@@ -40,8 +43,22 @@ export async function runClosingCommand(
           `${unfinishedPeriodNotice(period.endDate)}このまま仮締めするときは --yes を付けてください。`,
         );
       }
+      const { assets, entries } = await loadFiscalPeriodReportInput(
+        backend,
+        period,
+        context.today(),
+      );
       const updated = await backend.preClosings.run(period.id);
       report("仮締めしました", updated.phase);
+      const mismatches = fixedAssetPurchaseMismatchMessage(
+        fixedAssetPurchaseMismatches({
+          assets,
+          entries,
+          periodStartDate: period.startDate,
+        }),
+        FIXED_ASSETS_COMMAND,
+      );
+      for (const line of mismatches) output.line(line);
       return;
     }
     case "cancel": {

@@ -106,18 +106,7 @@ export function assertFiscalPeriodCarryoverApplyInput(
   ) {
     throw engineValidationError("Carryover options must be booleans", null);
   }
-  if (value.reversalEntryIds !== null) {
-    if (
-      !Array.isArray(value.reversalEntryIds) ||
-      value.reversalEntryIds.length > MAX_ENTRY_IMPORT_ITEMS
-    ) {
-      throw engineValidationError(
-        "Reversal entry ids must be null or a bounded array",
-        null,
-      );
-    }
-    assertUniqueReversalEntryIds(value.reversalEntryIds);
-  }
+  assertReversalEntryIdsInput(value.reversalEntryIds);
   if (
     !value.carryBalances &&
     !value.carryFixedAssets &&
@@ -128,6 +117,20 @@ export function assertFiscalPeriodCarryoverApplyInput(
       "引き継ぐ項目を選んでください",
     );
   }
+}
+
+function assertReversalEntryIdsInput(reversalEntryIds: unknown): void {
+  if (reversalEntryIds === null) return;
+  if (
+    !Array.isArray(reversalEntryIds) ||
+    reversalEntryIds.length > MAX_ENTRY_IMPORT_ITEMS
+  ) {
+    throw engineValidationError(
+      "Reversal entry ids must be null or a bounded array",
+      null,
+    );
+  }
+  assertUniqueReversalEntryIds(reversalEntryIds);
 }
 
 export function assertFiscalPeriodCarryoverFromArchiveApplyInput(
@@ -141,7 +144,12 @@ export function assertFiscalPeriodCarryoverFromArchiveApplyInput(
   ) {
     throw engineValidationError("Carryover options must be booleans", null);
   }
-  if (!value.carryBalances && !value.carryFixedAssets) {
+  assertReversalEntryIdsInput(value.reversalEntryIds);
+  if (
+    !value.carryBalances &&
+    !value.carryFixedAssets &&
+    value.reversalEntryIds === null
+  ) {
     throw engineValidationError(
       "Carryover requires at least one item",
       "引き継ぐ項目を選んでください",

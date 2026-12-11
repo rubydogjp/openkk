@@ -1,4 +1,4 @@
-export type OpenkkApiErrorDto = {
+export type OpenkkApiErrorResponse = {
   messageForDeveloper: string;
   messageForUser: string;
   originalMessage: string | null;
@@ -14,20 +14,20 @@ export type OpenkkHttpSuccessStatus = 200 | 201 | 204;
 export type OpenkkEmptyRequest = Record<string, never>;
 export type OpenkkNoContentResponse = null;
 
-export type StartAuthSessionRequest = { redirectUrl: string };
-export type StartAuthSessionResponse = { authUrl: string };
-export type CompleteAuthSessionRequest = { state: string; code: string };
-export type CompleteAuthSessionResponse = { completionCode: string };
-export type RedeemCompletionCodeRequest = { completionCode: string };
-export type RedeemCompletionCodeResponse = {
+export type PostAuthSessionStartRequest = { redirectUrl: string };
+export type PostAuthSessionStartResponse = { authUrl: string };
+export type PostAuthSessionCompleteRequest = { state: string; code: string };
+export type PostAuthSessionCompleteResponse = { completionCode: string };
+export type PostAuthTokenRequest = { completionCode: string };
+export type PostAuthTokenResponse = {
   userId: string;
   displayName: string | null;
   email: string | null;
   iconUrl: string | null;
   authProvider: string | null;
 };
-export type AuthSignOutRequest = OpenkkEmptyRequest;
-export type AuthSignOutResponse = OpenkkNoContentResponse;
+export type PostAuthSignOutRequest = OpenkkEmptyRequest;
+export type PostAuthSignOutResponse = OpenkkNoContentResponse;
 
 export type EntryApiSide = "debit" | "credit";
 
@@ -40,6 +40,9 @@ export type FixedAssetApiStatus = "active" | "sold" | "disposed" | "retired";
 
 export type FixedAssetApiDisposalProceedsTo =
   "bank" | "cash" | "owner" | "receivable";
+
+export type FixedAssetApiAcquisitionPaidFrom =
+  "bank" | "cash" | "payable" | "owner";
 
 export type MasterBookAccountApiAccountType =
   "asset" | "liability" | "equity" | "revenue" | "cost_of_sales" | "expense";
@@ -146,6 +149,7 @@ export type FiscalPeriodCarryoverApplyInput = {
 export type FiscalPeriodCarryoverFromArchiveApplyInput = {
   archive: FiscalPeriodArchiveImportInput;
   carryBalances: boolean;
+  reversalEntryIds: string[] | null;
   carryFixedAssets: boolean;
 };
 
@@ -174,6 +178,7 @@ export type FixedAssetApiRecord = {
   name: string;
   acquisitionDate: string;
   acquisitionCost: number;
+  acquisitionPaidFrom: FixedAssetApiAcquisitionPaidFrom | null;
   usefulLife: number;
   depreciationMethod: "straight_line";
   depreciationRate: number;
@@ -192,6 +197,7 @@ export type FixedAssetCreateInput = {
   name: string;
   acquisitionDate: string;
   acquisitionCost: number;
+  acquisitionPaidFrom: FixedAssetApiAcquisitionPaidFrom | null;
   usefulLife: number;
   depreciationMethod: "straight_line";
   openingBookValue: number | null;
@@ -203,6 +209,7 @@ export type FixedAssetPatchInput = {
   name?: string;
   acquisitionDate?: string;
   acquisitionCost?: number;
+  acquisitionPaidFrom?: FixedAssetApiAcquisitionPaidFrom | null;
   usefulLife?: number;
   depreciationMethod?: "straight_line";
   openingBookValue?: number | null;
@@ -260,40 +267,40 @@ export type MaintenanceStatus = {
   updatedAt: string | null;
 };
 
-export type MaintenanceGetRequest = OpenkkEmptyRequest;
-export type MaintenanceGetResponse = MaintenanceStatus;
+export type GetMaintenanceRequest = OpenkkEmptyRequest;
+export type GetMaintenanceResponse = MaintenanceStatus;
 
-export type PreClosingRunRequest = { fiscalPeriodId: string };
-export type PreClosingRunResponse = { fiscalPeriod: FiscalPeriodApiRecord };
-export type PreClosingCancelRequest = { fiscalPeriodId: string };
-export type PreClosingCancelResponse = { fiscalPeriod: FiscalPeriodApiRecord };
+export type PutPreClosingRequest = { fiscalPeriodId: string };
+export type PutPreClosingResponse = { fiscalPeriod: FiscalPeriodApiRecord };
+export type DeletePreClosingRequest = { fiscalPeriodId: string };
+export type DeletePreClosingResponse = { fiscalPeriod: FiscalPeriodApiRecord };
 
-export type ClosingRunRequest = {
+export type PutClosingRequest = {
   fiscalPeriodId: string;
   entries: EntryUpsertInput[];
 };
-export type ClosingRunResponse = { fiscalPeriod: FiscalPeriodApiRecord };
+export type PutClosingResponse = { fiscalPeriod: FiscalPeriodApiRecord };
 
-export type EntriesGetAllRequest = { fiscalPeriodId: string };
-export type EntriesGetAllResponse = { entries: EntryApiRecord[] };
-export type EntryCreateRequest = {
+export type GetEntriesRequest = { fiscalPeriodId: string };
+export type GetEntriesResponse = { entries: EntryApiRecord[] };
+export type PostEntryRequest = {
   fiscalPeriodId: string;
   input: EntryUpsertInput;
 };
-export type EntryCreateResponse = { entry: EntryApiRecord };
-export type EntryUpdateRequest = {
+export type PostEntryResponse = { entry: EntryApiRecord };
+export type PutEntryRequest = {
   fiscalPeriodId: string;
   id: string;
   input: EntryUpsertInput;
 };
-export type EntryUpdateResponse = { entry: EntryApiRecord };
-export type EntryRemoveRequest = { fiscalPeriodId: string; id: string };
-export type EntryRemoveResponse = OpenkkNoContentResponse;
-export type EntryImportManyRequest = {
+export type PutEntryResponse = { entry: EntryApiRecord };
+export type DeleteEntryRequest = { fiscalPeriodId: string; id: string };
+export type DeleteEntryResponse = OpenkkNoContentResponse;
+export type PostEntriesImportRequest = {
   fiscalPeriodId: string;
   entries: EntryUpsertInput[];
 };
-export type EntryImportManyResponse = {
+export type PostEntriesImportResponse = {
   importedCount: number;
   entries: EntryApiRecord[];
 };
@@ -302,82 +309,84 @@ export type EntryChangesInput = {
   creates: EntryUpsertInput[];
   removeIds: string[];
 };
-export type EntryApplyChangesRequest = {
+export type PostEntryChangesRequest = {
   fiscalPeriodId: string;
   changes: EntryChangesInput;
 };
-export type EntryApplyChangesResponse = OpenkkNoContentResponse;
+export type PostEntryChangesResponse = OpenkkNoContentResponse;
 
-export type FiscalPeriodsGetAllRequest = OpenkkEmptyRequest;
-export type FiscalPeriodsGetAllResponse = {
+export type GetFiscalPeriodsRequest = OpenkkEmptyRequest;
+export type GetFiscalPeriodsResponse = {
   fiscalPeriods: FiscalPeriodApiRecord[];
 };
-export type FiscalPeriodCreateRequest = { input: FiscalPeriodCreateInput };
-export type FiscalPeriodCreateResponse = {
+export type PostFiscalPeriodRequest = { input: FiscalPeriodCreateInput };
+export type PostFiscalPeriodResponse = {
   fiscalPeriod: FiscalPeriodApiRecord;
 };
-export type FiscalPeriodNextCreateRequest = {
+export type PostNextFiscalPeriodRequest = {
   input: FiscalPeriodNextCreateInput;
 };
-export type FiscalPeriodNextCreateResponse = {
+export type PostNextFiscalPeriodResponse = {
   fiscalPeriod: FiscalPeriodApiRecord;
 };
-export type FiscalPeriodCarryoverApplyRequest = {
+export type PostFiscalPeriodCarryoverRequest = {
   id: string;
   input: FiscalPeriodCarryoverApplyInput;
 };
-export type FiscalPeriodCarryoverApplyResponse = {
+export type PostFiscalPeriodCarryoverResponse = {
   fiscalPeriod: FiscalPeriodApiRecord;
 };
-export type FiscalPeriodCarryoverFromArchiveApplyRequest = {
+export type PostFiscalPeriodCarryoverFromArchiveRequest = {
   id: string;
   input: FiscalPeriodCarryoverFromArchiveApplyInput;
 };
-export type FiscalPeriodCarryoverFromArchiveApplyResponse = {
+export type PostFiscalPeriodCarryoverFromArchiveResponse = {
   fiscalPeriod: FiscalPeriodApiRecord;
 };
-export type FiscalPeriodImportArchivedRequest = {
+export type PostArchivedFiscalPeriodRequest = {
   input: FiscalPeriodArchiveImportInput;
 };
-export type FiscalPeriodImportArchivedResponse = {
+export type PostArchivedFiscalPeriodResponse = {
   fiscalPeriod: FiscalPeriodApiRecord;
 };
-export type FiscalPeriodPatchRequest = {
+export type PatchFiscalPeriodRequest = {
   id: string;
   input: FiscalPeriodPatchInput;
 };
-export type FiscalPeriodPatchResponse = { fiscalPeriod: FiscalPeriodApiRecord };
-export type FiscalPeriodStartRequest = { id: string };
-export type FiscalPeriodStartResponse = { fiscalPeriod: FiscalPeriodApiRecord };
-export type FiscalPeriodRemoveRequest = { id: string };
-export type FiscalPeriodRemoveResponse = OpenkkNoContentResponse;
+export type PatchFiscalPeriodResponse = { fiscalPeriod: FiscalPeriodApiRecord };
+export type PostFiscalPeriodStartRequest = { id: string };
+export type PostFiscalPeriodStartResponse = {
+  fiscalPeriod: FiscalPeriodApiRecord;
+};
+export type DeleteFiscalPeriodRequest = { id: string };
+export type DeleteFiscalPeriodResponse = OpenkkNoContentResponse;
 
-export type FixedAssetsGetAllRequest = { fiscalPeriodId: string };
-export type FixedAssetsGetAllResponse = { fixedAssets: FixedAssetApiRecord[] };
-export type FixedAssetCreateRequest = {
+export type GetFixedAssetsRequest = { fiscalPeriodId: string };
+export type GetFixedAssetsResponse = { fixedAssets: FixedAssetApiRecord[] };
+export type PostFixedAssetRequest = {
   fiscalPeriodId: string;
   input: FixedAssetCreateInput;
 };
-export type FixedAssetCreateResponse = { fixedAsset: FixedAssetApiRecord };
-export type FixedAssetPatchRequest = {
+export type PostFixedAssetResponse = { fixedAsset: FixedAssetApiRecord };
+export type PatchFixedAssetRequest = {
   fiscalPeriodId: string;
   id: string;
   input: FixedAssetPatchInput;
 };
-export type FixedAssetPatchResponse = { fixedAsset: FixedAssetApiRecord };
-export type FixedAssetRemoveRequest = { fiscalPeriodId: string; id: string };
-export type FixedAssetRemoveResponse = OpenkkNoContentResponse;
+export type PatchFixedAssetResponse = { fixedAsset: FixedAssetApiRecord };
+export type DeleteFixedAssetRequest = { fiscalPeriodId: string; id: string };
+export type DeleteFixedAssetResponse = OpenkkNoContentResponse;
 
-export type MasterBookAccountsRequest = OpenkkEmptyRequest;
-export type MasterBookAccountsResponse = {
+export type GetMasterBookAccountsRequest = OpenkkEmptyRequest;
+export type GetMasterBookAccountsResponse = {
   bookAccounts: MasterBookAccountApiRecord[];
 };
-export type MasterTaxCategoriesRequest = OpenkkEmptyRequest;
-export type MasterTaxCategoriesResponse = {
+export type GetMasterTaxCategoriesRequest = OpenkkEmptyRequest;
+export type GetMasterTaxCategoriesResponse = {
   taxCategories: MasterTaxCategoryApiRecord[];
 };
-export type MasterBusinessCategoriesRequest = OpenkkEmptyRequest;
-export type MasterBusinessCategoriesResponse = {
+export type GetMasterBusinessCategoriesRequest = OpenkkEmptyRequest;
+export type GetMasterBusinessCategoriesResponse = {
   businessCategories: MasterBusinessCategoryApiRecord[];
 };
 export type MasterSetApiRecord = {
@@ -388,8 +397,8 @@ export type MasterSetApiRecord = {
   taxCategories: MasterTaxCategoryApiRecord[];
   businessCategories: MasterBusinessCategoryApiRecord[];
 };
-export type MasterSetsRequest = OpenkkEmptyRequest;
-export type MasterSetsResponse = { masterSets: MasterSetApiRecord[] };
+export type GetMasterSetsRequest = OpenkkEmptyRequest;
+export type GetMasterSetsResponse = { masterSets: MasterSetApiRecord[] };
 
 export type OpenkkHttpEndpointSpec<
   Request,
@@ -405,158 +414,150 @@ export type OpenkkHttpEndpointSpec<
 
 export type OpenkkHttpEndpointSpecs = {
   authStartSession: OpenkkHttpEndpointSpec<
-    StartAuthSessionRequest,
-    StartAuthSessionResponse,
+    PostAuthSessionStartRequest,
+    PostAuthSessionStartResponse,
     200
   >;
   authCompleteSession: OpenkkHttpEndpointSpec<
-    CompleteAuthSessionRequest,
-    CompleteAuthSessionResponse,
+    PostAuthSessionCompleteRequest,
+    PostAuthSessionCompleteResponse,
     200
   >;
   authRedeemCompletionCode: OpenkkHttpEndpointSpec<
-    RedeemCompletionCodeRequest,
-    RedeemCompletionCodeResponse,
+    PostAuthTokenRequest,
+    PostAuthTokenResponse,
     200
   >;
   authSignOut: OpenkkHttpEndpointSpec<
-    AuthSignOutRequest,
-    AuthSignOutResponse,
+    PostAuthSignOutRequest,
+    PostAuthSignOutResponse,
     204
   >;
   preClosingRun: OpenkkHttpEndpointSpec<
-    PreClosingRunRequest,
-    PreClosingRunResponse,
+    PutPreClosingRequest,
+    PutPreClosingResponse,
     200
   >;
   preClosingCancel: OpenkkHttpEndpointSpec<
-    PreClosingCancelRequest,
-    PreClosingCancelResponse,
+    DeletePreClosingRequest,
+    DeletePreClosingResponse,
     200
   >;
   closingRun: OpenkkHttpEndpointSpec<
-    ClosingRunRequest,
-    ClosingRunResponse,
+    PutClosingRequest,
+    PutClosingResponse,
     200
   >;
   entriesGetAll: OpenkkHttpEndpointSpec<
-    EntriesGetAllRequest,
-    EntriesGetAllResponse,
+    GetEntriesRequest,
+    GetEntriesResponse,
     200
   >;
-  entryCreate: OpenkkHttpEndpointSpec<
-    EntryCreateRequest,
-    EntryCreateResponse,
-    201
-  >;
-  entryUpdate: OpenkkHttpEndpointSpec<
-    EntryUpdateRequest,
-    EntryUpdateResponse,
-    200
-  >;
+  entryCreate: OpenkkHttpEndpointSpec<PostEntryRequest, PostEntryResponse, 201>;
+  entryUpdate: OpenkkHttpEndpointSpec<PutEntryRequest, PutEntryResponse, 200>;
   entryRemove: OpenkkHttpEndpointSpec<
-    EntryRemoveRequest,
-    EntryRemoveResponse,
+    DeleteEntryRequest,
+    DeleteEntryResponse,
     204
   >;
   entryImportMany: OpenkkHttpEndpointSpec<
-    EntryImportManyRequest,
-    EntryImportManyResponse,
+    PostEntriesImportRequest,
+    PostEntriesImportResponse,
     200
   >;
   entryApplyChanges: OpenkkHttpEndpointSpec<
-    EntryApplyChangesRequest,
-    EntryApplyChangesResponse,
+    PostEntryChangesRequest,
+    PostEntryChangesResponse,
     204
   >;
   fiscalPeriodsGetAll: OpenkkHttpEndpointSpec<
-    FiscalPeriodsGetAllRequest,
-    FiscalPeriodsGetAllResponse,
+    GetFiscalPeriodsRequest,
+    GetFiscalPeriodsResponse,
     200
   >;
   fiscalPeriodCreate: OpenkkHttpEndpointSpec<
-    FiscalPeriodCreateRequest,
-    FiscalPeriodCreateResponse,
+    PostFiscalPeriodRequest,
+    PostFiscalPeriodResponse,
     201
   >;
   fiscalPeriodNextCreate: OpenkkHttpEndpointSpec<
-    FiscalPeriodNextCreateRequest,
-    FiscalPeriodNextCreateResponse,
+    PostNextFiscalPeriodRequest,
+    PostNextFiscalPeriodResponse,
     201
   >;
   fiscalPeriodCarryoverApply: OpenkkHttpEndpointSpec<
-    FiscalPeriodCarryoverApplyRequest,
-    FiscalPeriodCarryoverApplyResponse,
+    PostFiscalPeriodCarryoverRequest,
+    PostFiscalPeriodCarryoverResponse,
     200
   >;
   fiscalPeriodCarryoverFromArchiveApply: OpenkkHttpEndpointSpec<
-    FiscalPeriodCarryoverFromArchiveApplyRequest,
-    FiscalPeriodCarryoverFromArchiveApplyResponse,
+    PostFiscalPeriodCarryoverFromArchiveRequest,
+    PostFiscalPeriodCarryoverFromArchiveResponse,
     200
   >;
   fiscalPeriodImportArchived: OpenkkHttpEndpointSpec<
-    FiscalPeriodImportArchivedRequest,
-    FiscalPeriodImportArchivedResponse,
+    PostArchivedFiscalPeriodRequest,
+    PostArchivedFiscalPeriodResponse,
     201
   >;
   fiscalPeriodPatch: OpenkkHttpEndpointSpec<
-    FiscalPeriodPatchRequest,
-    FiscalPeriodPatchResponse,
+    PatchFiscalPeriodRequest,
+    PatchFiscalPeriodResponse,
     200
   >;
   fiscalPeriodStart: OpenkkHttpEndpointSpec<
-    FiscalPeriodStartRequest,
-    FiscalPeriodStartResponse,
+    PostFiscalPeriodStartRequest,
+    PostFiscalPeriodStartResponse,
     200
   >;
   fiscalPeriodRemove: OpenkkHttpEndpointSpec<
-    FiscalPeriodRemoveRequest,
-    FiscalPeriodRemoveResponse,
+    DeleteFiscalPeriodRequest,
+    DeleteFiscalPeriodResponse,
     204
   >;
   fixedAssetsGetAll: OpenkkHttpEndpointSpec<
-    FixedAssetsGetAllRequest,
-    FixedAssetsGetAllResponse,
+    GetFixedAssetsRequest,
+    GetFixedAssetsResponse,
     200
   >;
   fixedAssetCreate: OpenkkHttpEndpointSpec<
-    FixedAssetCreateRequest,
-    FixedAssetCreateResponse,
+    PostFixedAssetRequest,
+    PostFixedAssetResponse,
     201
   >;
   fixedAssetPatch: OpenkkHttpEndpointSpec<
-    FixedAssetPatchRequest,
-    FixedAssetPatchResponse,
+    PatchFixedAssetRequest,
+    PatchFixedAssetResponse,
     200
   >;
   fixedAssetRemove: OpenkkHttpEndpointSpec<
-    FixedAssetRemoveRequest,
-    FixedAssetRemoveResponse,
+    DeleteFixedAssetRequest,
+    DeleteFixedAssetResponse,
     204
   >;
   masterBookAccounts: OpenkkHttpEndpointSpec<
-    MasterBookAccountsRequest,
-    MasterBookAccountsResponse,
+    GetMasterBookAccountsRequest,
+    GetMasterBookAccountsResponse,
     200
   >;
   masterTaxCategories: OpenkkHttpEndpointSpec<
-    MasterTaxCategoriesRequest,
-    MasterTaxCategoriesResponse,
+    GetMasterTaxCategoriesRequest,
+    GetMasterTaxCategoriesResponse,
     200
   >;
   masterBusinessCategories: OpenkkHttpEndpointSpec<
-    MasterBusinessCategoriesRequest,
-    MasterBusinessCategoriesResponse,
+    GetMasterBusinessCategoriesRequest,
+    GetMasterBusinessCategoriesResponse,
     200
   >;
   masterSets: OpenkkHttpEndpointSpec<
-    MasterSetsRequest,
-    MasterSetsResponse,
+    GetMasterSetsRequest,
+    GetMasterSetsResponse,
     200
   >;
   maintenanceGet: OpenkkHttpEndpointSpec<
-    MaintenanceGetRequest,
-    MaintenanceGetResponse,
+    GetMaintenanceRequest,
+    GetMaintenanceResponse,
     200
   >;
 };
@@ -723,14 +724,12 @@ export const OPENKK_HTTP_ENDPOINTS = {
 };
 
 export interface AuthApi {
-  startSession(redirectUrl: string): Promise<StartAuthSessionResponse>;
+  startSession(redirectUrl: string): Promise<PostAuthSessionStartResponse>;
   completeSession(
     state: string,
     code: string,
-  ): Promise<CompleteAuthSessionResponse>;
-  redeemCompletionCode(
-    completionCode: string,
-  ): Promise<RedeemCompletionCodeResponse>;
+  ): Promise<PostAuthSessionCompleteResponse>;
+  redeemCompletionCode(completionCode: string): Promise<PostAuthTokenResponse>;
   signOut(): Promise<void>;
 }
 
@@ -761,7 +760,7 @@ export interface EntriesApi {
   importMany(
     fiscalPeriodId: string,
     entries: EntryUpsertInput[],
-  ): Promise<EntryImportManyResponse>;
+  ): Promise<PostEntriesImportResponse>;
   applyChanges(
     fiscalPeriodId: string,
     changes: EntryChangesInput,

@@ -1,6 +1,7 @@
 export const EXTERNALS = [
   { name: "browser", label: "ブラウザ" },
   { name: "embedded-backend", label: "同じプロセスのバックエンド側" },
+  { name: "remote-backend", label: "別のプロセスのバックエンド側" },
   { name: "file", label: "ファイル" },
 ];
 
@@ -18,12 +19,12 @@ export const PORTS = [
     summary: "バックエンド側の呼び出し",
     definedBy: "driver",
     interfaceName: "OpenkkBackendPort",
-    implementedBy: ["embedded-backend-adapter"],
-    alsoImplementedBy: "サーバーを持つ製品の HTTP の実装",
+    implementedBy: ["embedded-backend-adapter", "remote-backend-adapter"],
+    alsoImplementedBy: null,
   },
   {
     name: "in-app-books",
-    summary: "アプリの中の帳簿 (バックアップと取り込み)",
+    summary: "アプリ内の帳簿 (バックアップと取り込み)",
     definedBy: "driver",
     interfaceName: "OpenkkInAppBooksPort",
     implementedBy: ["browser-adapter/books", "db-shared/memory"],
@@ -31,7 +32,7 @@ export const PORTS = [
   },
   {
     name: "book-format",
-    summary: "帳簿のファイルの形",
+    summary: "帳簿ファイルの形式",
     definedBy: "driver",
     interfaceName: "OpenkkBookFormatPort",
     implementedBy: ["db-shared/memory"],

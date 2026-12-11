@@ -1,6 +1,7 @@
 import {
   fixedAssetStatusRequiresDisposal,
   type FixedAsset,
+  type FixedAssetAcquisitionPaidFrom,
   type FixedAssetDraft,
 } from "./fixed-asset-data.js";
 import {
@@ -48,6 +49,7 @@ export function newFixedAssetDraft(
       )?.id ?? null,
     acquisitionDate: period.startDate,
     acquisitionCost: "",
+    acquisitionPaidFrom: null,
     usefulLife: NEW_FIXED_ASSET_USEFUL_LIFE,
     depreciationRate: straightLineDepreciationRate(
       period.masterSetId,
@@ -69,6 +71,7 @@ export function fixedAssetToDraft(asset: FixedAsset): FixedAssetDraft {
     bookAccountId: asset.bookAccountId,
     acquisitionDate: asset.acquisitionDate,
     acquisitionCost: formatAmount(asset.acquisitionCost),
+    acquisitionPaidFrom: asset.acquisitionPaidFrom,
     usefulLife: asset.usefulLife,
     depreciationRate: asset.depreciationRate,
     openingBookValue:
@@ -145,6 +148,15 @@ export function fixedAssetDraftOpeningBookValue(
   return draft.acquisitionDate < periodStartDate
     ? parseAmount(draft.openingBookValue)
     : null;
+}
+
+export function fixedAssetDraftAcquisitionPaidFrom(
+  draft: FixedAssetDraft,
+  periodStartDate: string,
+): FixedAssetAcquisitionPaidFrom | null {
+  return draft.acquisitionDate < periodStartDate
+    ? null
+    : draft.acquisitionPaidFrom;
 }
 
 export function fixedAssetDraftDepreciationTerms(
