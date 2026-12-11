@@ -186,7 +186,7 @@ const MODULE_KINDS = [
     id: "adapter",
     label: KINDS.adapter,
     names: "<外部>-adapter",
-    note: "外部 (ブラウザ・ファイル・同じプロセスのバックエンド側) とつなぐ。外部ごとに 1 つで、その外部で満たせるポートをすべて持つ。両方の側が使う外部は、エントリポイントを側ごとに分ける",
+    note: "外部 (ブラウザ・ファイル・同じプロセスのバックエンド側) との接続。外部ごとに 1 つで、その外部で満たせるポートをすべて持つ。両方の側が使う外部は、エントリポイントを側ごとに分ける",
     match: (name) => /-adapter$/.test(moduleName(name)),
   },
   {
@@ -200,7 +200,7 @@ const MODULE_KINDS = [
     id: "core",
     label: KINDS.core,
     names: "driver・engine",
-    note: "決まり・手続き・外に求めるポート。`driver` がフロントエンド側、`engine` がバックエンド側。受付の形も、動かす場所も知らない",
+    note: "ルール・手続き・外部に求めるポート。`driver` がフロントエンド側、`engine` がバックエンド側。受付の形式も実行環境も知らない",
     match: (name) =>
       moduleName(name) === "driver" || moduleName(name) === "engine",
   },
@@ -308,16 +308,16 @@ const notesBlock = renderDependencyGraphNotes(modules, EXTERNALS, PORTS);
 
 const content = await formatGenerated(
   outputPath,
-  `# オープン会計 dependency graph
+  `# オープン会計 依存関係の図
 
-オープン会計 のモジュール (パッケージ) が互いをどう使うかをまとめた図です。
-npm では 1 つのパッケージ \`@rubydogjp/openkk\` に入り、モジュールごとのエントリポイント \`@rubydogjp/openkk/<モジュールの名前>\` で読み込みます (開発の中のパッケージ名は \`@rubydogjp/openkk-<モジュールの名前>\`)。モジュールの種類と中の層は [\`architecture.md\`](./architecture.md) にあります。
+オープン会計のモジュール (パッケージ) の依存関係をまとめた図です。
+npm では 1 つのパッケージ \`@rubydogjp/openkk\` に入り、モジュールごとのエントリポイント \`@rubydogjp/openkk/<モジュール名>\` で import します (開発中のパッケージ名は \`@rubydogjp/openkk-<モジュール名>\`)。モジュールの種類と層は [\`architecture.md\`](./architecture.md) にあります。
 
-## 製品ごとの道すじ
+## 製品ごとの経路
 
-製品ごとに 1 列で、上の製品から下の帳簿の置き場まで、呼ばれる順に通るモジュールを縦の線で描いた図です。何列にもまたがるモジュールは、その列の製品が共通して使います。同じ図を \`dependency-graph.html\` (サイトに載せるページ) にも出しています。
+製品ごとに 1 列で、上の製品から下の帳簿の保存先まで、呼ばれる順に通るモジュールを縦の線で描いた図です。何列にもまたがるモジュールは、その列の製品が共通して使います。同じ図を \`dependency-graph.html\` (サイトに載せるページ) にも出しています。
 
-![製品ごとに、製品から帳簿の置き場まで通るモジュールを線で描いた図](./dependency-graph.svg)
+![製品ごとに、製品から帳簿の保存先まで通るモジュールを線で描いた図](./dependency-graph.svg)
 
 ${notesBlock}
 
@@ -327,16 +327,16 @@ ${notesBlock}
 |---|---|
 ${kindDescriptionLines}
 
-> **自前の製品を作るときに差し替える範囲**
-> - **製品** → 丸ごと差し替える (自前の製品)
-> - **動作環境** → そのまま使うか、自前の配線に差し替える
-> - **外部接続** の \`embedded-backend-adapter\` → 自前の HTTP の実装に差し替える
+> **独自の製品を作るときに差し替える範囲**
+> - **製品** → 丸ごと差し替える (独自の製品)
+> - **動作環境** → そのまま使うか、独自の実装に差し替える
+> - **外部接続** の \`embedded-backend-adapter\` → バックエンド側を別のプロセスに置くなら \`remote-backend-adapter\` に差し替え、通信 (接続先・認証) を渡す
 > - **受付 (frontend-*)**・\`driver\`・\`browser-adapter\` → そのまま使う
 > - **backend-api・file-adapter** → サーバーを別に持つ製品では使わない。\`engine\` は、帳簿のファイルの形 (\`db-shared/memory\` の \`bookFormat\`) を通して、ブラウザの中で使う
 
 ## ポートと実装
 
-処理のモジュールが外に求めるポートの interface は \`…Port\`、外部接続のモジュールは \`<外部>-adapter\` (外部ごとに 1 つ)、共通部品のモジュールは \`<ポート>-shared\` と名付ける。どのエントリポイントがどのポートを満たすかは \`scripts/module-ports.mjs\` に書き、\`test/port-implementations.ts\` が型で確かめる。
+処理のモジュールが外部に求めるポートの interface は \`…Port\`、外部接続のモジュールは \`<外部>-adapter\` (外部ごとに 1 つ)、共通部品のモジュールは \`<ポート>-shared\` と名付ける。どのエントリポイントがどのポートを満たすかは \`scripts/module-ports.mjs\` に書き、\`test/port-implementations.ts\` が型で検証する。
 
 | ポート | 内容 | Interface | 定めるモジュール | 満たすエントリポイント |
 |---|---|---|---|---|
