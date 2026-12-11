@@ -21,6 +21,7 @@ const CAMERA: FixedAsset = {
   status: "active",
   acquisitionDate: "2025-01-01",
   acquisitionCost: 300_000,
+  acquisitionPaidFrom: null,
   usefulLife: 5,
   depreciationRate: 0.2,
   openingBookValue: 240_000,
@@ -94,6 +95,7 @@ describe("fixed asset sale and disposal on screen", () => {
           masterSetId="jp-2026"
           previewAsOf={new Date(2026, 5, 30)}
           accountOptions={[{ id: "acct_machine", name: "機械装置" }]}
+          savedEntries={[]}
           onClose={() => {}}
           onSave={async () => true}
           onDelete={null}
@@ -124,6 +126,7 @@ describe("fixed asset sale and disposal on screen", () => {
             masterSetId="jp-2026"
             previewAsOf={new Date(2026, 5, 30)}
             accountOptions={[{ id: "acct_machine", name: "機械装置" }]}
+            savedEntries={[]}
             onClose={() => {}}
             onSave={async () => true}
             onDelete={null}
@@ -142,5 +145,40 @@ describe("fixed asset sale and disposal on screen", () => {
     });
     expect(boughtThisYear).toContain("期首の未償却残高");
     expect(boughtThisYear).toContain("今期に取得した資産にはありません");
+  });
+
+  it("offers the purchase entry with what paid for it only for an asset bought in the period", () => {
+    const render = (asset: FixedAsset) =>
+      text(
+        renderWithRouting(
+          <FixedAssetEditDrawer
+            mode="edit"
+            initialDraft={fixedAssetToDraft(asset)}
+            periodStartDate="2026-01-01"
+            periodEndDate="2026-12-31"
+            masterSetId="jp-2026"
+            previewAsOf={new Date(2026, 5, 30)}
+            accountOptions={[{ id: "acct_machine", name: "機械装置" }]}
+            savedEntries={[]}
+            onClose={() => {}}
+            onSave={async () => true}
+            onDelete={null}
+          />,
+        ),
+      );
+    const carried = render(CAMERA);
+    expect(carried).toContain("購入の仕訳");
+    expect(carried).toContain("前の年に取得した資産にはありません");
+    expect(carried).not.toContain("作らない (仕訳で入れる)");
+    const boughtThisYear = render({
+      ...CAMERA,
+      acquisitionDate: "2026-04-01",
+      openingBookValue: null,
+      acquisitionPaidFrom: "owner",
+    });
+    expect(boughtThisYear).not.toContain("前の年に取得した資産にはありません");
+    expect(boughtThisYear).toContain("作らない (仕訳で入れる)");
+    expect(boughtThisYear).toContain("個人の口座・財布 (事業主借)");
+    expect(boughtThisYear).toContain("事業用の口座 (普通預金)");
   });
 });

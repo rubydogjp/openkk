@@ -99,7 +99,48 @@ export function ClosingBody({
       }).messageForUser,
     });
   };
-  const documents = useStepDocuments(currentFiscalPeriod);
+  const preClosedPeriodId =
+    currentFiscalPeriod?.phase === "pre_closing"
+      ? currentFiscalPeriod.id
+      : null;
+  const [readBackPeriodId, setReadBackPeriodId] = useState<string | null>(null);
+  const readingBackPeriodId = useRef<string | null>(null);
+  const reloadEntriesAndWait = entriesState.reloadAndWait;
+  const reloadFixedAssetsAndWait = assistState.reloadAndWait;
+  const recordsLoadFailed =
+    entriesState.loadError != null || assistState.loadError != null;
+  useEffect(() => {
+    if (preClosedPeriodId == null) {
+      readingBackPeriodId.current = null;
+      setReadBackPeriodId(null);
+      return;
+    }
+    if (recordsLoadFailed) return;
+    if (readingBackPeriodId.current === preClosedPeriodId) return;
+    readingBackPeriodId.current = preClosedPeriodId;
+    Promise.all([reloadEntriesAndWait(), reloadFixedAssetsAndWait()]).then(
+      () => {
+        if (readingBackPeriodId.current === preClosedPeriodId) {
+          setReadBackPeriodId(preClosedPeriodId);
+        }
+      },
+      (error: unknown) => {
+        if (readingBackPeriodId.current !== preClosedPeriodId) return;
+        readingBackPeriodId.current = null;
+        debugAppError(error);
+      },
+    );
+  }, [
+    preClosedPeriodId,
+    recordsLoadFailed,
+    reloadEntriesAndWait,
+    reloadFixedAssetsAndWait,
+  ]);
+  const recordsReadBack =
+    preClosedPeriodId == null || readBackPeriodId === preClosedPeriodId;
+  const documents = useStepDocuments(
+    recordsReadBack ? currentFiscalPeriod : null,
+  );
 
   useEffect(() => {
     return () => onBusyChange(false);
@@ -107,6 +148,7 @@ export function ClosingBody({
 
   const recordsLoaded =
     currentFiscalPeriod != null &&
+    recordsReadBack &&
     entriesState.loadError == null &&
     assistState.loadError == null &&
     entriesState.isFiscalPeriodLoaded(currentFiscalPeriod.id) &&

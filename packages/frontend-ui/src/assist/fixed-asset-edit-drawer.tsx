@@ -27,10 +27,14 @@ import {
 } from "../shared/form-fields.js";
 import {
   type DepreciationSnapshot,
+  type EntryRecord,
   FIRST_ACQUISITION_DATE_OF_STRAIGHT_LINE_METHOD,
   FIXED_ASSET_DISPOSAL_PROCEEDS_LABELS,
+  FIXED_ASSET_PURCHASE_ENTRY_CHOICES,
   FIXED_ASSET_STATUS_LABELS,
+  type FixedAssetAcquisitionPaidFrom,
   type FixedAssetDraft,
+  fixedAssetDraftAcquisitionPaidFrom,
   fixedAssetDraftContent,
   fixedAssetDraftDepreciationSnapshot,
   type FixedAssetStatus,
@@ -38,11 +42,18 @@ import {
   formatAmount,
   formatDepreciationRate,
   formatIsoLocalDate,
+  isDepreciatedByTheLedger,
   MAX_FIXED_ASSET_USEFUL_LIFE_YEARS,
   MAX_TEXT_FIELD_LENGTH,
   MIN_NEW_FIXED_ASSET_USEFUL_LIFE_YEARS,
+  fixedAssetPurchaseEntryLabel,
   parseAmount,
   parseIsoLocalDate,
+  PURCHASE_ENTRY_NOT_FOR_EARLIER_ASSETS,
+  PURCHASE_ENTRY_LOOKALIKE_NOTICE,
+  PURCHASE_ENTRY_LOOKALIKE_TITLE,
+  purchaseEntryLookalikeLines,
+  purchaseEntryLookalikes,
   resolveFixedAssetDraftPreviewDate,
   revertFixedAssetDisposalDraft,
   straightLineDepreciationRate,
@@ -59,8 +70,10 @@ export function fixedAssetDeleteMessage(
   acquisitionDate: string,
   status: FixedAssetStatus,
   periodStartDate: string,
+  depreciatedByTheLedger: boolean,
 ): string {
-  return acquisitionDate < periodStartDate &&
+  return depreciatedByTheLedger &&
+    acquisitionDate < periodStartDate &&
     !fixedAssetStatusRequiresDisposal(status)
     ? "前の年からの資産を売った・捨てたときは、削除せずに「売却・廃棄」で記録してください。"
     : "削除すると元に戻せません。";
@@ -74,12 +87,14 @@ export function FixedAssetEditDrawer({
   masterSetId,
   previewAsOf,
   accountOptions,
+  savedEntries,
   onClose,
   onSave,
   onDelete,
 }: {
   mode: "create" | "edit";
   accountOptions: ReadonlyArray<{ id: string; name: string }>;
+  savedEntries: ReadonlyArray<EntryRecord>;
   initialDraft: FixedAssetDraft;
   periodStartDate: string;
   periodEndDate: string;
@@ -149,6 +164,29 @@ export function FixedAssetEditDrawer({
     () => fixedAssetDraftContent(draft) !== initialDraftContent,
   );
 
+  const confirmPurchaseEntry = async (): Promise<boolean> => {
+    const turnedOn =
+      fixedAssetDraftAcquisitionPaidFrom(draft, periodStartDate) != null &&
+      fixedAssetDraftAcquisitionPaidFrom(initialDraft, periodStartDate) == null;
+    const lookalikes = turnedOn
+      ? purchaseEntryLookalikes({
+          draft,
+          periodStartDate,
+          entries: savedEntries,
+        })
+      : [];
+    if (lookalikes.length === 0) return true;
+    return confirm({
+      tone: "danger",
+      title: PURCHASE_ENTRY_LOOKALIKE_TITLE,
+      body: [
+        PURCHASE_ENTRY_LOOKALIKE_NOTICE,
+        ...purchaseEntryLookalikeLines(lookalikes),
+      ],
+      confirmLabel: "保存する",
+    });
+  };
+
   const handleSave = async () => {
     if (!canSave) {
       showError(validationError);
@@ -156,6 +194,10 @@ export function FixedAssetEditDrawer({
     }
     const release = mutationLock.current.tryAcquire();
     if (release == null) return;
+    if (!(await confirmPurchaseEntry())) {
+      release();
+      return;
+    }
     setSaving(true);
     setErrorText(null);
     if (await saveAndClose(draft)) return;
@@ -216,6 +258,7 @@ export function FixedAssetEditDrawer({
             initialDraft.acquisitionDate,
             initialDraft.status,
             periodStartDate,
+            isDepreciatedByTheLedger(initialDraft),
           ),
         ],
         confirmLabel: "削除する",
@@ -315,6 +358,20 @@ export function FixedAssetEditDrawer({
               }
               ariaLabel={null}
             />
+          </Field>
+          <Field label="購入の仕訳">
+            {draft.acquisitionDate < periodStartDate ? (
+              <FormReadOnlyValue width={null}>
+                {PURCHASE_ENTRY_NOT_FOR_EARLIER_ASSETS}
+              </FormReadOnlyValue>
+            ) : (
+              <PurchaseEntryField
+                value={draft.acquisitionPaidFrom}
+                onChange={(value) =>
+                  setDraft({ ...draft, acquisitionPaidFrom: value })
+                }
+              />
+            )}
           </Field>
           <Field label="耐用年数 (年)">
             <UsefulLifeInput
@@ -701,6 +758,40 @@ function AccountField({
       {options.map((option) => (
         <option key={option.id} value={option.id}>
           {option.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+const NO_PURCHASE_ENTRY_VALUE = "";
+
+function PurchaseEntryField({
+  value,
+  onChange,
+}: {
+  value: FixedAssetAcquisitionPaidFrom | null;
+  onChange: (value: FixedAssetAcquisitionPaidFrom | null) => void;
+}) {
+  return (
+    <select
+      value={value ?? NO_PURCHASE_ENTRY_VALUE}
+      onChange={(event) =>
+        onChange(
+          FIXED_ASSET_PURCHASE_ENTRY_CHOICES.find(
+            (choice) =>
+              (choice ?? NO_PURCHASE_ENTRY_VALUE) === event.target.value,
+          ) ?? null,
+        )
+      }
+      style={{ ...controlStyle, width: "100%" }}
+    >
+      {FIXED_ASSET_PURCHASE_ENTRY_CHOICES.map((choice) => (
+        <option
+          key={choice ?? NO_PURCHASE_ENTRY_VALUE}
+          value={choice ?? NO_PURCHASE_ENTRY_VALUE}
+        >
+          {fixedAssetPurchaseEntryLabel(choice)}
         </option>
       ))}
     </select>
