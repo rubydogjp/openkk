@@ -228,17 +228,17 @@
   </head>
   <body>
     <div class="graph">
-      <h2>製品ごとの道すじ</h2>
+      <h2>製品ごとの経路</h2>
       <p class="lead">
         製品ごとに 1
-        列で、上の製品から下の帳簿の置き場まで、呼ばれる順に通るモジュールを縦の線で描いた。何列にもまたがるモジュールは、その列の製品が共通して使う。
+        列で、上の製品から下の帳簿の保存先まで、呼ばれる順に通るモジュールを縦の線で描いた。何列にもまたがるモジュールは、その列の製品が共通して使う。
       </p>
       <div class="scroll">
         <svg
           class="route"
           viewBox="0 0 796 882"
           role="img"
-          aria-label="製品ごとに 1 列で、上の製品から下の帳簿の置き場まで、呼ばれる順に通るモジュールを縦の線で描いた図。淡い色で描いた物は、クラウド版が自前で持つ物 (openkk の外)。白抜きの丸は、外部につながない (メモリ)。"
+          aria-label="製品ごとに 1 列で、上の製品から下の帳簿の保存先まで、呼ばれる順に通るモジュールを縦の線で描いた図。淡い色で描いた物は、クラウド版が独自に持つもの (openkk の外)。白抜きの丸は、外部に接続しない (メモリ)。"
         >
           <line x1="8" y1="98" x2="784" y2="98" class="route-rule" />
           <text x="8" y="113" class="route-side">フロントエンド側</text>
@@ -262,7 +262,7 @@
           <text x="8" y="659" class="route-pattern">engine</text>
           <text x="8" y="719" class="route-kind">外部接続</text>
           <text x="8" y="735" class="route-pattern">&lt;外部&gt;-adapter</text>
-          <text x="8" y="795" class="route-kind">帳簿の置き場</text>
+          <text x="8" y="795" class="route-kind">帳簿の保存先</text>
           <path d="M196,52 V802" class="route-line route-0" />
           <path d="M328,52 V802" class="route-line route-1" />
           <path d="M460,52 V802" class="route-line route-2" />
@@ -321,13 +321,12 @@
             width="120"
             height="36"
             rx="8"
-            class="route-chip adapter own"
-            style="--tone: var(--adapter)"
+            class="route-chip adapter"
           />
-          <text x="196" y="371.5" class="route-text adapter own">
-            http-backend-
+          <text x="196" y="371.5" class="route-text adapter">
+            remote-backend-
           </text>
-          <text x="196" y="384.5" class="route-text adapter own">adapter</text>
+          <text x="196" y="384.5" class="route-text adapter">adapter</text>
           <rect
             x="268"
             y="360"
@@ -470,11 +469,11 @@
             style="--tone: var(--bundle)"
           />
           <text x="172" y="864" class="route-legend">
-            クラウド版が自前で持つ物 (openkk の外)
+            クラウド版が独自に持つもの (openkk の外)
           </text>
-          <circle cx="414" cy="864" r="7" class="route-terminal none" />
-          <text x="429" y="864" class="route-legend">
-            外部につながない (メモリ)
+          <circle cx="425" cy="864" r="7" class="route-terminal none" />
+          <text x="440" y="864" class="route-legend">
+            外部に接続しない (メモリ)
           </text>
         </svg>
       </div>
@@ -482,12 +481,12 @@
         <li>
           <code>browser-adapter</code> (エントリポイント <code>.</code>)
           は実行環境の機能 (保存・印刷・インストールなど)
-          をつなぐ。帳簿までの線には入れていない。
+          を接続する。帳簿までの線には含めていない。
         </li>
         <li>
           <code>browser-adapter/books</code>
-          は、フロントエンド側が使うアプリの中の帳簿 (バックアップと取り込み)
-          も受け持つ。製品がつなぐ。
+          は、フロントエンド側が使うアプリ内の帳簿 (バックアップと取り込み)
+          も担当する。製品が接続する。
         </li>
         <li>
           共通部品 (<code>db-shared</code>)
