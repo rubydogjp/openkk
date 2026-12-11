@@ -518,6 +518,7 @@ describe("backend-api fiscal periods", () => {
         closings: [],
       },
       carryBalances: true,
+      reversalEntryIds: null,
       carryFixedAssets: false,
     };
 
@@ -527,6 +528,18 @@ describe("backend-api fiscal periods", () => {
         carryBalances: false,
       }),
     ).rejects.toThrow(/at least one item/);
+    for (const reversalEntryIds of [
+      undefined,
+      "entry-1",
+      ["entry-1", "entry-1"],
+    ]) {
+      await expect(
+        backendApi.fiscalPeriods.applyCarryoverFromArchive("fp-target", {
+          ...input,
+          reversalEntryIds: reversalEntryIds as unknown as string[],
+        }),
+      ).rejects.toThrow(/Reversal entry id/);
+    }
     await expect(
       backendApi.fiscalPeriods.applyCarryoverFromArchive(
         "fp-pre-closed",

@@ -3,6 +3,7 @@ import type {
   BookAccount,
   Entry,
   EntryLine,
+  FixedAssetAcquisitionPaidFrom,
   FixedAssetDisposalProceedsTo,
   FixedAssetRecord,
   OpeningJournal,
@@ -29,6 +30,7 @@ export function withoutClosingGeneratedEntriesBeforeClosing<
 }
 const TAX_OUT_OF_SCOPE = "tax_out_of_scope";
 const TAX_TAXABLE_SALE = "tax_10";
+const TAX_TAXABLE_PURCHASE = "tax_10";
 const BUSINESS_NONE = "biz_none";
 const DEPRECIATION_EXPENSE = "acct_depreciation";
 const BANK = "acct_bank";
@@ -36,6 +38,7 @@ const CASH = "acct_cash";
 const ASSET_RETIREMENT_LOSS = "acct_expense_固定資産除却損";
 const OWNER_WITHDRAWAL = "acct_proprietor_withdrawal";
 const RECEIVABLE = "acct_accrued_revenue";
+const PAYABLE = "acct_accrued_expense";
 const OWNER_LOAN = "acct_proprietor_loan";
 
 export function buildExpectedClosingEntries(input: {
@@ -125,12 +128,31 @@ function buildFixedAssetEntries(
   periodEndDate: string,
 ): Entry[] {
   if (!isDepreciatedByTheLedger(asset)) return [];
+  const entries: Entry[] = [];
+  if (asset.acquisitionPaidFrom != null) {
+    entries.push({
+      date: asset.acquisitionDate,
+      description: fixedAssetDescription(asset.name, "の購入"),
+      localId: `${VIRTUAL_ENTRY_LOCAL_ID_PREFIX}virtual-fixed-asset-purchase-${asset.id}`,
+      businessRate: asset.businessRate,
+      lines: [
+        line("debit", asset.bookAccountId, asset.acquisitionCost),
+        line(
+          "credit",
+          acquisitionPaymentAccount(asset.acquisitionPaidFrom),
+          asset.acquisitionCost,
+        ),
+      ].map((purchaseLine) => ({
+        ...purchaseLine,
+        taxCategoryId: TAX_TAXABLE_PURCHASE,
+      })),
+    });
+  }
   const endDate =
     asset.status === "active" || asset.status === "retired"
       ? periodEndDate
       : asset.disposalDate;
-  if (endDate == null) return [];
-  const entries: Entry[] = [];
+  if (endDate == null) return entries;
   const { depreciation, bookValue } = computeFixedAssetPeriodDepreciation(
     asset,
     periodStartDate,
@@ -217,6 +239,21 @@ function buildFixedAssetEntries(
     });
   }
   return entries;
+}
+
+function acquisitionPaymentAccount(
+  source: FixedAssetAcquisitionPaidFrom,
+): string {
+  switch (source) {
+    case "bank":
+      return BANK;
+    case "cash":
+      return CASH;
+    case "payable":
+      return PAYABLE;
+    case "owner":
+      return OWNER_LOAN;
+  }
 }
 
 function disposalProceedsAccount(

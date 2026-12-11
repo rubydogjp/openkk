@@ -135,6 +135,9 @@ export type FixedAssetDbStatus = "active" | "sold" | "disposed" | "retired";
 export type FixedAssetDbDisposalProceedsTo =
   "bank" | "cash" | "owner" | "receivable";
 
+export type FixedAssetDbAcquisitionPaidFrom =
+  "bank" | "cash" | "payable" | "owner";
+
 export type FixedAssetDbRecord = {
   id: string;
   userId: string;
@@ -142,6 +145,7 @@ export type FixedAssetDbRecord = {
   name: string;
   acquisitionDate: string;
   acquisitionCost: number;
+  acquisitionPaidFrom: FixedAssetDbAcquisitionPaidFrom | null;
   usefulLife: number;
   depreciationMethod: "straight_line";
   depreciationRate: number;
@@ -160,6 +164,7 @@ export type FixedAssetDbCreateInput = {
   name: string;
   acquisitionDate: string;
   acquisitionCost: number;
+  acquisitionPaidFrom: FixedAssetDbAcquisitionPaidFrom | null;
   usefulLife: number;
   depreciationMethod: "straight_line";
   depreciationRate: number;
@@ -172,6 +177,7 @@ export type FixedAssetDbPatchInput = {
   name?: string;
   acquisitionDate?: string;
   acquisitionCost?: number;
+  acquisitionPaidFrom?: FixedAssetDbAcquisitionPaidFrom | null;
   usefulLife?: number;
   depreciationMethod?: "straight_line";
   depreciationRate?: number;
@@ -227,6 +233,7 @@ export type FixedAssetDbImportInput = {
   name: string;
   acquisitionDate: string;
   acquisitionCost: number;
+  acquisitionPaidFrom: FixedAssetDbAcquisitionPaidFrom | null;
   usefulLife: number;
   depreciationMethod: "straight_line";
   depreciationRate: number;

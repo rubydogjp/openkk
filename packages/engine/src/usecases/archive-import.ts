@@ -12,10 +12,12 @@ import {
   assertUniqueStrings,
   assertUnitRate,
   businessRateOnTheUnit,
+  engineNotFoundError,
   engineValidationError,
   type EntrySide,
   type FiscalPeriodOpening,
   type FiscalPeriodPhase,
+  FIXED_ASSET_ACQUISITION_PAYMENT_SOURCES,
   FIXED_ASSET_DISPOSAL_PROCEEDS_DESTINATIONS,
   type FixedAssetStatus,
   LEGACY_RECORDS_MASTER_SET_ID,
@@ -27,6 +29,7 @@ import { openingWithoutLegacyDraftJournals } from "../domain/legacy/legacy-draft
 import type {
   EntryDbUpsertInput,
   FiscalPeriodArchiveDbImportInput,
+  FixedAssetDbAcquisitionPaidFrom,
   FixedAssetDbDisposalProceedsTo,
   FixedAssetDbImportInput,
 } from "../ports/index.js";
@@ -48,6 +51,30 @@ export type FiscalPeriodArchiveContent = {
   fixedAssets: unknown[];
   closings: unknown[];
 };
+
+export function archiveEntryIndexesOf(
+  input: UnvalidatedFiscalPeriodArchive,
+  entryIds: ReadonlyArray<string>,
+): number[] {
+  const entries = requireArrayValue(
+    requireObject(input, "archive").entries,
+    "archive entries",
+  );
+  return entryIds.map((id) => {
+    const index = entries.findIndex(
+      (entry) =>
+        typeof entry === "object" &&
+        entry != null &&
+        (entry as Record<string, unknown>).id === id,
+    );
+    if (index < 0) {
+      throw engineNotFoundError(
+        `Reversal entry ${id} not found in the archive`,
+      );
+    }
+    return index;
+  });
+}
 
 export function normalizeArchiveImportInput(
   input: UnvalidatedFiscalPeriodArchive,
@@ -416,6 +443,7 @@ function normalizeArchivedFixedAsset(
     name: requireNonBlankString(value.name, "archive fixedAsset.name"),
     acquisitionDate,
     acquisitionCost,
+    acquisitionPaidFrom: archiveAcquisitionPaidFrom(value.acquisitionPaidFrom),
     usefulLife,
     depreciationMethod: "straight_line",
     depreciationRate: depreciationTerms.depreciationRate,
@@ -552,6 +580,22 @@ function requireArchiveVersion(value: unknown): FiscalPeriodArchiveVersion {
     "archive manifest.version is not supported",
     null,
   );
+}
+
+function archiveAcquisitionPaidFrom(
+  value: unknown,
+): FixedAssetDbAcquisitionPaidFrom | null {
+  if (value === undefined || value === null) return null;
+  const source = FIXED_ASSET_ACQUISITION_PAYMENT_SOURCES.find(
+    (candidate) => candidate === value,
+  );
+  if (source == null) {
+    throw engineValidationError(
+      "archive fixedAsset.acquisitionPaidFrom is invalid",
+      null,
+    );
+  }
+  return source;
 }
 
 function archiveDisposalProceedsTo(

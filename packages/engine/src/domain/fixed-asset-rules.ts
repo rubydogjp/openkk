@@ -11,6 +11,7 @@ import { getDefaultBookAccount } from "./master-data.js";
 import { depreciableFixedAssetAccountOf } from "./master-set-lookup.js";
 import type {
   FixedAsset,
+  FixedAssetAcquisitionPaidFrom,
   FixedAssetDisposalProceedsTo,
   FixedAssetStatus,
 } from "./models.js";
@@ -28,6 +29,7 @@ export const FIXED_ASSET_PATCH_KEYS = [
   "name",
   "acquisitionDate",
   "acquisitionCost",
+  "acquisitionPaidFrom",
   "usefulLife",
   "depreciationMethod",
   "depreciationRate",
@@ -49,6 +51,9 @@ const FIXED_ASSET_STATUSES: ReadonlyArray<FixedAssetStatus> = [
 
 export const FIXED_ASSET_DISPOSAL_PROCEEDS_DESTINATIONS: ReadonlyArray<FixedAssetDisposalProceedsTo> =
   ["bank", "cash", "owner", "receivable"];
+
+export const FIXED_ASSET_ACQUISITION_PAYMENT_SOURCES: ReadonlyArray<FixedAssetAcquisitionPaidFrom> =
+  ["bank", "cash", "payable", "owner"];
 
 function isFixedAssetStatus(value: unknown): value is FixedAssetStatus {
   return FIXED_ASSET_STATUSES.some((status) => status === value);
@@ -134,6 +139,11 @@ export function assertFixedAssetMatchesRules(
     memorandumBookValueOf(String(value.bookAccountId)),
   );
   assertUnitRate(value.businessRate, "Fixed asset business rate");
+  assertAcquisitionPaidFrom(
+    value.acquisitionPaidFrom,
+    value.acquisitionDate,
+    period.startDate,
+  );
   assertFixedAssetDisposal({
     status: value.status,
     acquisitionDate: value.acquisitionDate,
@@ -209,6 +219,36 @@ function assertOpeningBookValue(
     throw engineValidationError(
       `Fixed asset acquired before the fiscal period needs an opening book value from ${memorandumBookValue} to its acquisition cost`,
       `期首より前に取得した固定資産の期首の未償却残高は、${memorandumBookValue} 円以上、取得価額以下で入力してください`,
+    );
+  }
+}
+
+function assertAcquisitionPaidFrom(
+  acquisitionPaidFrom: unknown,
+  acquisitionDate: string,
+  periodStartDate: string,
+): void {
+  if (acquisitionPaidFrom === undefined) {
+    throw engineValidationError(
+      "Fixed asset acquisitionPaidFrom is required (null when the ledger does not make the purchase entry)",
+      "固定資産の購入の支払元がありません",
+    );
+  }
+  if (acquisitionPaidFrom === null) return;
+  if (
+    !FIXED_ASSET_ACQUISITION_PAYMENT_SOURCES.some(
+      (source) => source === acquisitionPaidFrom,
+    )
+  ) {
+    throw engineValidationError(
+      `Fixed asset acquisitionPaidFrom ${String(acquisitionPaidFrom)} is invalid`,
+      "固定資産の購入の支払元が不正です",
+    );
+  }
+  if (acquisitionDate < periodStartDate) {
+    throw engineValidationError(
+      "Fixed asset acquired before the fiscal period has no purchase entry in it",
+      "期首より前に取得した固定資産には、購入の仕訳を作れません",
     );
   }
 }

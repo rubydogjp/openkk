@@ -8,9 +8,9 @@ import { parseIsoDate } from "./validation.js";
 export const DEPRECIATION_RATE_UNITS_PER_ONE = 1000;
 export const FIRST_ACQUISITION_DATE_OF_STRAIGHT_LINE_METHOD = "2007-04-01";
 export const OLD_STRAIGHT_LINE_METHOD_MESSAGE =
-  "2007 年 3 月 31 日以前に取得した資産 (旧定額法) は台帳に入れられません。償却費は仕訳で入れてください。";
+  "2007 年 3 月 31 日以前に取得した資産 (旧定額法) は登録できません。償却費は仕訳で入れてください。";
 export const NOT_DEPRECIATED_ACCOUNT_ASSET_MESSAGE =
-  "減価償却しない科目の資産は台帳で直せません。売却・廃棄は仕訳で入れてください。";
+  "減価償却しない科目の資産は直せません。売却・廃棄は仕訳で入れてください。";
 
 export function isDepreciatedByTheLedger(asset: {
   acquisitionDate: string;

@@ -143,6 +143,7 @@ describe("buildExpectedClosingEntries fixed-asset disposal", () => {
           name: "業務用PC",
           acquisitionDate: "2025-01-01",
           acquisitionCost: 1_200_000,
+          acquisitionPaidFrom: null,
           usefulLife: 5,
           depreciationMethod: "straight_line",
           depreciationRate: 0.2,
@@ -195,6 +196,7 @@ describe("buildExpectedClosingEntries fixed-asset disposal", () => {
           name: "社用車",
           acquisitionDate: "2020-01-01",
           acquisitionCost: 1_200_000,
+          acquisitionPaidFrom: null,
           usefulLife: 4,
           depreciationMethod: "straight_line",
           depreciationRate: 0.25,
@@ -258,6 +260,7 @@ describe("buildExpectedClosingEntries fixed-asset disposal", () => {
           name: "カメラ",
           acquisitionDate: "2025-01-01",
           acquisitionCost: 300_000,
+          acquisitionPaidFrom: null,
           usefulLife: 5,
           depreciationMethod: "straight_line",
           depreciationRate: 0.2,
@@ -315,6 +318,7 @@ describe("buildExpectedClosingEntries fixed-asset disposal", () => {
           name: "カメラ",
           acquisitionDate: "2025-01-01",
           acquisitionCost: 300_000,
+          acquisitionPaidFrom: null,
           usefulLife: 5,
           depreciationMethod: "straight_line",
           depreciationRate: 0.2,
@@ -385,6 +389,7 @@ describe("buildExpectedClosingEntries fixed-asset disposal", () => {
       name: "店舗",
       acquisitionDate: "2007-03-31",
       acquisitionCost: 3_000_000,
+      acquisitionPaidFrom: null,
       usefulLife: 22,
       depreciationMethod: "straight_line" as const,
       depreciationRate: 0.046,
@@ -440,6 +445,7 @@ describe("buildExpectedClosingEntries fixed-asset disposal", () => {
       name: "店舗の土地",
       acquisitionDate: "2025-01-01",
       acquisitionCost: 5_000_000,
+      acquisitionPaidFrom: null,
       usefulLife: 47,
       depreciationMethod: "straight_line" as const,
       depreciationRate: 0.022,
@@ -493,6 +499,7 @@ describe("buildExpectedClosingEntries fixed-asset disposal", () => {
           name: "プリンター",
           acquisitionDate: "2025-01-01",
           acquisitionCost: 100_000,
+          acquisitionPaidFrom: null,
           usefulLife: 5,
           depreciationMethod: "straight_line",
           depreciationRate: 0.2,
@@ -533,6 +540,7 @@ describe("buildExpectedClosingEntries fixed-asset disposal", () => {
           name: "償却完了資産",
           acquisitionDate: "2023-01-01",
           acquisitionCost: 1_200_000,
+          acquisitionPaidFrom: null,
           usefulLife: 4,
           depreciationMethod: "straight_line",
           depreciationRate: 0.25,
@@ -572,6 +580,7 @@ describe("buildExpectedClosingEntries fixed-asset disposal", () => {
           name: "少額資産",
           acquisitionDate: "2025-12-01",
           acquisitionCost: 217,
+          acquisitionPaidFrom: null,
           usefulLife: 2,
           depreciationMethod: "straight_line",
           depreciationRate: 0.5,
@@ -703,5 +712,99 @@ describe("buildExpectedClosingEntries household share", () => {
     expect(
       transferLines([pair(1, "acct_communication", "acct_bank", 999)]),
     ).toEqual([]);
+  });
+});
+
+describe("the purchase entry of a fixed asset", () => {
+  const printer = {
+    id: "asset-p",
+    name: "プリンター",
+    acquisitionDate: "2026-05-12",
+    acquisitionCost: 300_000,
+    usefulLife: 5,
+    depreciationMethod: "straight_line" as const,
+    depreciationRate: 0.2,
+    openingBookValue: null,
+    businessRate: 0.8,
+    status: "active" as const,
+    disposalDate: null,
+    disposalPrice: null,
+    disposalProceedsTo: null,
+    bookAccountId: "acct_equipment",
+  };
+  const closingOf = (
+    acquisitionPaidFrom: "bank" | "cash" | "payable" | "owner" | null,
+  ) =>
+    buildExpectedClosingEntries({
+      periodStartDate: "2026-01-01",
+      periodEndDate: "2026-12-31",
+      entries: [],
+      openingJournals: [],
+      bookAccounts: [
+        { id: "acct_depreciation", accountType: "expense" },
+        { id: "acct_equipment", accountType: "asset" },
+      ],
+      fixedAssets: [{ ...printer, acquisitionPaidFrom }],
+    });
+
+  it("books the asset against what paid for it on the acquisition date, at the acquisition cost", () => {
+    const purchase = closingOf("payable").find(
+      (entry) =>
+        entry.localId === "virtual:virtual-fixed-asset-purchase-asset-p",
+    );
+    expect(purchase).toEqual({
+      date: "2026-05-12",
+      description: "プリンターの購入",
+      localId: "virtual:virtual-fixed-asset-purchase-asset-p",
+      businessRate: 0.8,
+      lines: [
+        expect.objectContaining({
+          side: "debit",
+          bookAccountId: "acct_equipment",
+          amount: 300_000,
+          taxCategoryId: "tax_10",
+        }),
+        expect.objectContaining({
+          side: "credit",
+          bookAccountId: "acct_accrued_expense",
+          amount: 300_000,
+          taxCategoryId: "tax_10",
+        }),
+      ],
+    });
+  });
+
+  it("credits the account of each payment source", () => {
+    const creditOf = (source: "bank" | "cash" | "payable" | "owner") =>
+      closingOf(source)
+        .find((entry) => entry.localId?.includes("purchase"))
+        ?.lines.find((purchaseLine) => purchaseLine.side === "credit")
+        ?.bookAccountId;
+    expect(creditOf("bank")).toBe("acct_bank");
+    expect(creditOf("cash")).toBe("acct_cash");
+    expect(creditOf("payable")).toBe("acct_accrued_expense");
+    expect(creditOf("owner")).toBe("acct_proprietor_loan");
+  });
+
+  it("books no purchase entry when the ledger does not make it, and leaves the depreciation as it was", () => {
+    const without = closingOf(null);
+    expect(without.some((entry) => entry.localId?.includes("purchase"))).toBe(
+      false,
+    );
+    expect(
+      closingOf("bank").filter((entry) => !entry.localId?.includes("purchase")),
+    ).toEqual(without);
+  });
+
+  it("keeps the purchase out of the business-rate transfer, since it moves only the balance sheet", () => {
+    expect(
+      closingOf("bank").find(
+        (entry) => entry.localId === "virtual:business-rate-transfer",
+      )?.lines,
+    ).toEqual(
+      closingOf(null).find(
+        (entry) => entry.localId === "virtual:business-rate-transfer",
+      )?.lines,
+    );
   });
 });

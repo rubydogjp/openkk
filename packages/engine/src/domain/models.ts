@@ -67,10 +67,14 @@ export type FixedAssetStatus = "active" | "sold" | "disposed" | "retired";
 export type FixedAssetDisposalProceedsTo =
   "bank" | "cash" | "owner" | "receivable";
 
+export type FixedAssetAcquisitionPaidFrom =
+  "bank" | "cash" | "payable" | "owner";
+
 export type FixedAsset = {
   name: string;
   acquisitionDate: string;
   acquisitionCost: number;
+  acquisitionPaidFrom: FixedAssetAcquisitionPaidFrom | null;
   usefulLife: number;
   depreciationMethod: "straight_line";
   depreciationRate: number;
@@ -88,6 +92,7 @@ export type FixedAssetRecord = {
   name: string;
   acquisitionDate: string;
   acquisitionCost: number;
+  acquisitionPaidFrom: FixedAssetAcquisitionPaidFrom | null;
   usefulLife: number;
   depreciationMethod: "straight_line";
   depreciationRate: number;

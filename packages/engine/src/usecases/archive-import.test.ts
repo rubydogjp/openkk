@@ -417,6 +417,26 @@ describe("normalizeArchiveImportInput", () => {
     );
   });
 
+  it("keeps what paid for the purchase of a fixed asset, reads an archive written without it as none, and refuses one it does not know", () => {
+    const paidFromTheBank = validArchiveInput();
+    paidFromTheBank.fixedAssets[0]!.acquisitionPaidFrom = "bank";
+    expect(
+      normalizeArchiveImportInput(paidFromTheBank).fixedAssets[0]
+        ?.acquisitionPaidFrom,
+    ).toBe("bank");
+
+    expect(
+      normalizeArchiveImportInput(validArchiveInput()).fixedAssets[0]
+        ?.acquisitionPaidFrom,
+    ).toBeNull();
+
+    const unknownSource = validArchiveInput();
+    unknownSource.fixedAssets[0]!.acquisitionPaidFrom = "receivable";
+    expect(() => normalizeArchiveImportInput(unknownSource)).toThrow(
+      /archive fixedAsset.acquisitionPaidFrom is invalid/,
+    );
+  });
+
   it("rejects unsupported depreciation methods and active disposal data", () => {
     const invalidMethod = validArchiveInput();
     invalidMethod.fixedAssets[0]!.depreciationMethod = "declining_balance";
