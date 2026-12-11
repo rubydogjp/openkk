@@ -1,6 +1,6 @@
 {
   "name": "@rubydogjp/openkk-engine",
-  "version": "26.4.2",
+  "version": "26.5.0",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",

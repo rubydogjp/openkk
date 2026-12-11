@@ -1,6 +1,6 @@
 {
   "name": "@rubydogjp/openkk-frontend-ui",
-  "version": "26.4.2",
+  "version": "26.5.0",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -21,7 +21,7 @@
     "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').copyFileSync('src/styles.css', 'dist/styles.css')\""
   },
   "dependencies": {
-    "@rubydogjp/openkk-driver": "^26.4.2"
+    "@rubydogjp/openkk-driver": "^26.5.0"
   },
   "peerDependencies": {
     "react": "^19.0.0",
