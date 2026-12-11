@@ -782,6 +782,15 @@ CREATE INDEX idx_fixed_assets_fp_created
 `.trim(),
 };
 
+const MIGRATION_V7: SchemaMigration = {
+  version: 7,
+  sql: `
+UPDATE OR IGNORE fixed_assets
+SET data = json_set(data, '$.acquisitionPaidFrom', json('null'))
+WHERE json_type(data, '$.acquisitionPaidFrom') IS NULL;
+`.trim(),
+};
+
 export const SCHEMA_MIGRATIONS: SchemaMigration[] = [
   MIGRATION_V1,
   MIGRATION_V2,
@@ -789,6 +798,7 @@ export const SCHEMA_MIGRATIONS: SchemaMigration[] = [
   MIGRATION_V4,
   MIGRATION_V5,
   MIGRATION_V6,
+  MIGRATION_V7,
 ];
 
 export const SCHEMA_VERSION =

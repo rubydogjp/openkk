@@ -1,6 +1,7 @@
 import type {
   FiscalPeriodDbArchiveStatus,
   FiscalPeriodDbPhase,
+  FixedAssetDbAcquisitionPaidFrom,
   FixedAssetDbDisposalProceedsTo,
   FixedAssetDbStatus,
 } from "@rubydogjp/openkk-engine";
@@ -24,6 +25,7 @@ export type FixedAssetDbData = {
   name: string;
   acquisitionDate: string;
   acquisitionCost: number;
+  acquisitionPaidFrom: FixedAssetDbAcquisitionPaidFrom | null;
   usefulLife: number;
   depreciationMethod: "straight_line";
   depreciationRate: number | null;

@@ -115,6 +115,16 @@ export function parseFixedAssetDbData(json: string): FixedAssetDbData {
     const name = nonBlankString(value, "name");
     const acquisitionDate = isoDate(value, "acquisitionDate");
     const acquisitionCost = positiveInteger(value, "acquisitionCost");
+    const acquisitionPaidFrom =
+      value.acquisitionPaidFrom === undefined ||
+      value.acquisitionPaidFrom === null
+        ? null
+        : enumValue(value, "acquisitionPaidFrom", [
+            "bank",
+            "cash",
+            "payable",
+            "owner",
+          ]);
     const usefulLife = positiveInteger(value, "usefulLife");
     const depreciationMethod = enumValue(value, "depreciationMethod", [
       "straight_line",
@@ -156,6 +166,7 @@ export function parseFixedAssetDbData(json: string): FixedAssetDbData {
       name,
       acquisitionDate,
       acquisitionCost,
+      acquisitionPaidFrom,
       usefulLife,
       depreciationMethod,
       depreciationRate,
@@ -177,6 +188,7 @@ export function serializeFixedAssetDbData(value: FixedAssetDbData): string {
     name: value.name,
     acquisitionDate: value.acquisitionDate,
     acquisitionCost: value.acquisitionCost,
+    acquisitionPaidFrom: value.acquisitionPaidFrom,
     usefulLife: value.usefulLife,
     depreciationMethod: value.depreciationMethod,
     depreciationRate: value.depreciationRate,

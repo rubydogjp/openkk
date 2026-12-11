@@ -36,6 +36,7 @@ describe("the stored shape of a book at this schema version", () => {
           name: "PC",
           acquisitionDate: "2026-04-01",
           acquisitionCost: 200_000,
+          acquisitionPaidFrom: null,
           usefulLife: 4,
           depreciationMethod: "straight_line",
           depreciationRate: 0.25,
@@ -57,7 +58,7 @@ describe("the stored shape of a book at this schema version", () => {
       disposalProceedsTo: FIXED_ASSET_DISPOSAL_PROCEEDS_DESTINATIONS,
       masterSetIds: MASTER_SETS.map((masterSet) => masterSet.id),
     }).toEqual({
-      schemaVersion: 6,
+      schemaVersion: 7,
       fiscalPeriodKeys: [
         "id",
         "name",
@@ -76,6 +77,7 @@ describe("the stored shape of a book at this schema version", () => {
         "name",
         "acquisitionDate",
         "acquisitionCost",
+        "acquisitionPaidFrom",
         "usefulLife",
         "depreciationMethod",
         "depreciationRate",

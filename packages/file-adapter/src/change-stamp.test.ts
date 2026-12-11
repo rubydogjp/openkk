@@ -65,6 +65,7 @@ const assetInput = {
   name: "PC",
   acquisitionDate: "2026-01-10",
   acquisitionCost: 200000,
+  acquisitionPaidFrom: null,
   usefulLife: 4,
   depreciationMethod: "straight_line" as const,
   depreciationRate: 0.25,
