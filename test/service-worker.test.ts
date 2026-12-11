@@ -601,6 +601,37 @@ describe("service worker", () => {
     ]);
   });
 
+  it("deletes no cache while a page it has not heard the build of is open, and deletes the old one once that page tells its build", async () => {
+    const caches = cacheStorageHolding({
+      "openkk-app-of-the-page": {},
+      "openkk-app-old": {},
+      "openkk-app-test": {},
+    });
+    const { worker, claim } = loadWorkerAmong(
+      { fetch: vi.fn(), caches },
+      { ...NO_OTHER_PAGES_OR_WORKERS, openPageIds: ["page"] },
+    );
+
+    await worker.activateWorker();
+
+    expect(caches.names()).toEqual([
+      "openkk-app-of-the-page",
+      "openkk-app-old",
+      "openkk-app-test",
+      "openkk-page-builds",
+    ]);
+    expect(claim).toHaveBeenCalledOnce();
+
+    await worker.rememberPageBuild("page", "of-the-page");
+    await worker.cleanupOldCaches();
+
+    expect(caches.names()).toEqual([
+      "openkk-app-of-the-page",
+      "openkk-app-test",
+      "openkk-page-builds",
+    ]);
+  });
+
   it("deletes no cache and still takes over the pages when it cannot tell which pages are open", async () => {
     const caches = cacheStorageHolding({
       "openkk-app-old": {},
