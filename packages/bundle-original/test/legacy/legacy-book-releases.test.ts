@@ -408,7 +408,11 @@ describe.each(RELEASES)("a database written by %s", (release) => {
         period.fixedAssets
           .map((asset) =>
             withTermsTheReleaseLeftOut(
-              { ...asset, disposalProceedsTo: null },
+              {
+                ...asset,
+                acquisitionPaidFrom: null,
+                disposalProceedsTo: null,
+              },
               period.fiscalPeriod,
             ),
           )
