@@ -130,7 +130,7 @@ test("tells the opening book value of the fixed asset register until the opening
     .click();
   await expectStep(page, "期首のBSを入力");
   const registerNote = page.getByText(
-    "固定資産の台帳では、期首の帳簿価額は 工具器具備品 180,001 です",
+    "補助 > 固定資産 では、期首の未償却残高は 工具器具備品 180,001 です",
   );
   await expect(page.getByText("保存済み")).toBeVisible();
   await expect(registerNote).toHaveCount(0);

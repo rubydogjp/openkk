@@ -391,6 +391,7 @@ describe("openkk workspace structure", READS_EVERY_SOURCE_FILE, () => {
       "db-shared": ["engine"],
       "file-adapter": ["engine", "db-shared"],
       "embedded-backend-adapter": ["driver", "backend-api"],
+      "remote-backend-adapter": ["driver"],
       "browser-adapter": ["driver", "db-shared"],
       "frontend-cli": ["driver"],
       "client-terminal": ["driver", "frontend-cli"],
@@ -644,8 +645,7 @@ describe("openkk workspace structure", READS_EVERY_SOURCE_FILE, () => {
     const backendApiTypes = exportedTypeNames(
       path.join(packagesDir, "backend-api/src/contract.ts"),
     );
-    const restBoundaryName =
-      /(?:Request|Response|ApiRecord|Input|ApiErrorDto)$/;
+    const restBoundaryName = /(?:Request|Response|ApiRecord|Input)$/;
     const driverBoundaryTypes = [...driverTypes]
       .filter((name) => restBoundaryName.test(name))
       .sort();

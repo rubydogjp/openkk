@@ -51,6 +51,7 @@ describe("closing amounts in an archive zip of an earlier version", () => {
         name,
         acquisitionDate: "2026-01-01",
         acquisitionCost: 120_000,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         openingBookValue: null,

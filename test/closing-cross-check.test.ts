@@ -247,6 +247,9 @@ function generateCase(
       name: random.pick(ASSET_NAMES),
       acquisitionDate,
       acquisitionCost,
+      acquisitionPaidFrom: boughtBefore
+        ? null
+        : random.pick([null, "bank", "cash", "payable", "owner"] as const),
       usefulLife,
       depreciationMethod: "straight_line",
       depreciationRate: straightLineDepreciationRateOfMasterSet(

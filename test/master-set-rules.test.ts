@@ -363,6 +363,7 @@ function asset(overrides: Partial<FixedAsset>): FixedAsset {
     status: "active",
     acquisitionDate: "2025-01-01",
     acquisitionCost: 1_200_000,
+    acquisitionPaidFrom: null,
     usefulLife: 5,
     depreciationRate: 0.2,
     openingBookValue: 960_000,

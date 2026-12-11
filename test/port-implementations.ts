@@ -13,6 +13,7 @@ import type {
   openPeriodBooks,
 } from "@rubydogjp/openkk-db-shared/memory";
 import type { createOpenkkEmbeddedBackendAdapter } from "@rubydogjp/openkk-embedded-backend-adapter";
+import type { createRemoteBackendAdapter } from "@rubydogjp/openkk-remote-backend-adapter";
 import type { openBookFile } from "@rubydogjp/openkk-file-adapter";
 
 type Satisfies<Implementation extends Port, Port> = Implementation;
@@ -25,6 +26,10 @@ export type PortImplementations = {
   >;
   "backend embedded-backend-adapter": Satisfies<
     ReturnType<typeof createOpenkkEmbeddedBackendAdapter>,
+    OpenkkBackendPort
+  >;
+  "backend remote-backend-adapter": Satisfies<
+    ReturnType<typeof createRemoteBackendAdapter>,
     OpenkkBackendPort
   >;
   "in-app-books browser-adapter/books": Satisfies<

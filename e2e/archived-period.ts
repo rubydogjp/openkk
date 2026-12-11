@@ -74,6 +74,7 @@ export async function archivedPeriodZip(): Promise<Uint8Array> {
     name: storedText,
     acquisitionDate: period.startDate,
     acquisitionCost: 120000,
+    acquisitionPaidFrom: null,
     usefulLife: 4,
     depreciationMethod: "straight_line",
     depreciationRate: 0.25,

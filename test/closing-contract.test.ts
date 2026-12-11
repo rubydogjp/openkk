@@ -64,6 +64,7 @@ describe("final closing between the frontend side and the backend side", () => {
       name: "PC",
       acquisitionDate: "2026-01-01",
       acquisitionCost: 120_000,
+      acquisitionPaidFrom: null,
       usefulLife: 4,
       depreciationMethod: "straight_line",
       openingBookValue: null,
@@ -241,6 +242,7 @@ describe("final closing of sold and disposed fixed assets", () => {
         name: "PC",
         acquisitionDate: disposal.acquisitionDate,
         acquisitionCost: 120_000,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         openingBookValue:

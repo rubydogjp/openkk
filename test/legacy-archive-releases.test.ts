@@ -155,6 +155,7 @@ describe.each(RELEASES)("%s", (release) => {
             fiscalPeriod: { ...released.fiscalPeriod, masterSetId: "jp-2026" },
             fixedAssets: released.fixedAssets.map((asset) => ({
               ...asset,
+              acquisitionPaidFrom: null,
               disposalProceedsTo: null,
               ...TERMS_THE_RELEASE_LEFT_OUT[name]?.[String(asset.name)],
             })),
