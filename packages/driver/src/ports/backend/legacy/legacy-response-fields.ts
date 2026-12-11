@@ -26,6 +26,7 @@ function withLegacyFixedAssetFieldsFilled(asset: unknown): unknown {
   const stored = asset as Record<string, unknown>;
   return {
     ...stored,
+    acquisitionPaidFrom: stored.acquisitionPaidFrom ?? null,
     disposalProceedsTo: stored.disposalProceedsTo ?? null,
   };
 }

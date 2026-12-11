@@ -59,6 +59,7 @@ describe("mapFixedAsset", () => {
     name: "車",
     acquisitionDate: "2024-07-01",
     acquisitionCost: 3_000_000,
+    acquisitionPaidFrom: null,
     usefulLife: 6,
     depreciationRate: 0.167,
     openingBookValue: 2_248_500,

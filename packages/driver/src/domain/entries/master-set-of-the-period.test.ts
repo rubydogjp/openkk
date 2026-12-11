@@ -131,6 +131,7 @@ const PRINTER: FixedAsset = {
   status: "active",
   acquisitionDate: "2026-01-10",
   acquisitionCost: 120_000,
+  acquisitionPaidFrom: null,
   usefulLife: 4,
   depreciationRate: 0.25,
   openingBookValue: null,

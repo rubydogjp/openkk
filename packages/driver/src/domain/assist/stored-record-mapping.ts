@@ -10,6 +10,7 @@ import {
 } from "./fixed-asset-depreciation.js";
 import type {
   FixedAsset,
+  FixedAssetAcquisitionPaidFrom,
   FixedAssetDisposalProceedsTo,
   FixedAssetStatus,
 } from "./fixed-asset-data.js";
@@ -37,6 +38,7 @@ export type StoredFixedAsset = {
   name: string;
   acquisitionDate: string;
   acquisitionCost: number;
+  acquisitionPaidFrom: FixedAssetAcquisitionPaidFrom | null;
   usefulLife: number;
   depreciationRate: number;
   openingBookValue: number | null;
@@ -120,6 +122,7 @@ export function mapFixedAsset(
     disposalDate: asset.disposalDate,
     disposalPrice: asset.disposalPrice,
     disposalProceedsTo: asset.disposalProceedsTo,
+    acquisitionPaidFrom: asset.acquisitionPaidFrom,
     depreciationStartLabel: depreciation.periodLabel,
     remainingDepreciationLabel:
       asset.status === "active" || !isDepreciatedByTheLedger(asset)

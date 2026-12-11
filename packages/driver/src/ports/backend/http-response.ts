@@ -1,7 +1,7 @@
 import {
   MAINTENANCE_MODE_ERROR_CODE,
   OPENKK_HTTP_ENDPOINTS,
-  type OpenkkApiErrorDto,
+  type OpenkkApiErrorResponse,
   type OpenkkHttpEndpointKey,
   type OpenkkHttpEndpointSpecs,
 } from "./types.js";
@@ -27,7 +27,7 @@ export function resolveOpenkkHttpResponse<Key extends OpenkkHttpEndpointKey>(
         originalMessage: stringifyUnknown(response.body),
         statusCode: response.status,
         code: null,
-      } satisfies OpenkkApiErrorDto;
+      } satisfies OpenkkApiErrorResponse;
     }
     return fillLegacyResponseFields(
       key,
@@ -36,14 +36,14 @@ export function resolveOpenkkHttpResponse<Key extends OpenkkHttpEndpointKey>(
   }
 
   if (isHttpErrorStatus(response.status)) {
-    if (isOpenkkApiErrorDto(response.body)) {
+    if (isOpenkkApiErrorResponse(response.body)) {
       throw {
         ...response.body,
         statusCode: response.status,
-      } satisfies OpenkkApiErrorDto;
+      } satisfies OpenkkApiErrorResponse;
     }
     throw {
-      messageForDeveloper: `${key} returned HTTP ${response.status} without OpenkkApiErrorDto`,
+      messageForDeveloper: `${key} returned HTTP ${response.status} without OpenkkApiErrorResponse`,
       messageForUser:
         response.status >= 500
           ? "サーバー処理でエラーが発生しました"
@@ -51,7 +51,7 @@ export function resolveOpenkkHttpResponse<Key extends OpenkkHttpEndpointKey>(
       originalMessage: stringifyUnknown(response.body),
       statusCode: response.status,
       code: null,
-    } satisfies OpenkkApiErrorDto;
+    } satisfies OpenkkApiErrorResponse;
   }
 
   throw {
@@ -61,11 +61,13 @@ export function resolveOpenkkHttpResponse<Key extends OpenkkHttpEndpointKey>(
     originalMessage: stringifyUnknown(response.body),
     statusCode: Number.isInteger(response.status) ? response.status : null,
     code: null,
-  } satisfies OpenkkApiErrorDto;
+  } satisfies OpenkkApiErrorResponse;
 }
 
-export function openkkHttpTransportError(error: unknown): OpenkkApiErrorDto {
-  if (isOpenkkApiErrorDto(error)) return error;
+export function openkkHttpTransportError(
+  error: unknown,
+): OpenkkApiErrorResponse {
+  if (isOpenkkApiErrorResponse(error)) return error;
   return {
     messageForDeveloper:
       "OpenKK HTTP transport failed before receiving a response",
@@ -76,9 +78,9 @@ export function openkkHttpTransportError(error: unknown): OpenkkApiErrorDto {
   };
 }
 
-export function isOpenkkApiErrorDto(
+export function isOpenkkApiErrorResponse(
   value: unknown,
-): value is OpenkkApiErrorDto {
+): value is OpenkkApiErrorResponse {
   if (typeof value !== "object" || value == null || Array.isArray(value)) {
     return false;
   }

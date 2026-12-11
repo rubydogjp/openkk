@@ -20,8 +20,7 @@ const PAGE_TWO_TITLE = `${STATEMENT_DETAILS_TITLE} (2 ページの表)`;
 const PAGE_THREE_TITLE = `${STATEMENT_DETAILS_TITLE} (3 ページの表)`;
 const DEPRECIATION_SHEET_TITLE = "減価償却費の計算 (別紙明細)";
 const SEE_THE_DEPRECIATION_SHEET = "別紙明細のとおり";
-const DEPRECIATION_OUTSIDE_THE_LEDGER_NAME =
-  "台帳の外の資産 (仕訳の減価償却費)";
+const DEPRECIATION_OUTSIDE_THE_LEDGER_NAME = "その他の資産";
 const DEPRECIATION_OUTSIDE_THE_LEDGER_NOTE = "仕訳で入れた分";
 
 const BLUE = "#1D4ED8";

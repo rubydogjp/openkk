@@ -83,7 +83,7 @@ describe("resolveOpenkkHttpResponse", () => {
     );
     expect(error).toMatchObject({
       messageForDeveloper:
-        "entriesGetAll returned HTTP 500 without OpenkkApiErrorDto",
+        "entriesGetAll returned HTTP 500 without OpenkkApiErrorResponse",
       messageForUser: "サーバー処理でエラーが発生しました",
       originalMessage: null,
       statusCode: 500,
@@ -99,7 +99,7 @@ describe("resolveOpenkkHttpResponse", () => {
     );
     expect(error).toMatchObject({
       messageForDeveloper:
-        "entriesGetAll returned HTTP 503 without OpenkkApiErrorDto",
+        "entriesGetAll returned HTTP 503 without OpenkkApiErrorResponse",
       messageForUser: "サーバー処理でエラーが発生しました",
       originalMessage: '{"message":"temporarily unavailable"}',
       statusCode: 503,
@@ -322,6 +322,24 @@ describe("resolveOpenkkHttpResponse", () => {
     expect(
       resolveOpenkkHttpResponse("fixedAssetPatch", {
         status: 200,
+        body: { fixedAsset: released },
+      }),
+    ).toEqual({ fixedAsset: fixedAssetResponse() });
+  });
+
+  it("reads a fixed asset sent without what paid for its purchase, as servers of 26.4 send it, as one with no purchase entry", () => {
+    const { acquisitionPaidFrom: _paidFrom, ...released } =
+      fixedAssetResponse();
+
+    expect(
+      resolveOpenkkHttpResponse("fixedAssetsGetAll", {
+        status: 200,
+        body: { fixedAssets: [released] },
+      }),
+    ).toEqual({ fixedAssets: [fixedAssetResponse()] });
+    expect(
+      resolveOpenkkHttpResponse("fixedAssetCreate", {
+        status: 201,
         body: { fixedAsset: released },
       }),
     ).toEqual({ fixedAsset: fixedAssetResponse() });
@@ -614,6 +632,33 @@ describe("resolveOpenkkHttpResponse", () => {
       messageForDeveloper:
         "fixedAssetCreate returned a malformed success response",
     });
+
+    expect(
+      resolveOpenkkHttpResponse("fixedAssetCreate", {
+        status: 201,
+        body: {
+          fixedAsset: { ...fixedAssetResponse(), acquisitionPaidFrom: "owner" },
+        },
+      }),
+    ).toEqual({
+      fixedAsset: { ...fixedAssetResponse(), acquisitionPaidFrom: "owner" },
+    });
+    expect(
+      captureError(() =>
+        resolveOpenkkHttpResponse("fixedAssetCreate", {
+          status: 201,
+          body: {
+            fixedAsset: {
+              ...fixedAssetResponse(),
+              acquisitionPaidFrom: "receivable",
+            },
+          },
+        }),
+      ),
+    ).toMatchObject({
+      messageForDeveloper:
+        "fixedAssetCreate returned a malformed success response",
+    });
   });
 
   it("takes an opening book value of zero yen, which an intangible asset can open at, and refuses one below zero or with a fraction", () => {
@@ -822,6 +867,7 @@ function fixedAssetResponse() {
     name: "業務用PC",
     acquisitionDate: "2026-01-01",
     acquisitionCost: 120_000,
+    acquisitionPaidFrom: null,
     usefulLife: 4,
     depreciationMethod: "straight_line",
     depreciationRate: 0.25,

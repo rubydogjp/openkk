@@ -21,6 +21,7 @@ const EQUIPMENT_DRAFT: FixedAssetDraft = {
   bookAccountId: "acct_equipment",
   acquisitionDate: "2026-02-01",
   acquisitionCost: "240,000",
+  acquisitionPaidFrom: null,
   usefulLife: 4,
   depreciationRate: 0.25,
   openingBookValue: "",
@@ -89,6 +90,47 @@ describe("createOpenkkAssistStore", () => {
     expect(assist.getState().areFixedAssetsLoaded("fp-1")).toBe(true);
   });
 
+  it("reads again a fixed asset another device added, keeping the listed ones until the answer arrives", async () => {
+    const fake = fakeBackend();
+    fake.fiscalPeriods.push(fakeFiscalPeriod({ id: "fp-1" }));
+    const { assist } = await startedStores(fake, "fp-1");
+    await assist.getState().addFixedAsset("fp-1", EQUIPMENT_DRAFT);
+    await fake.backend.fixedAssets.create("fp-1", {
+      name: "カメラ",
+      acquisitionDate: "2026-04-01",
+      acquisitionCost: 120_000,
+      acquisitionPaidFrom: null,
+      usefulLife: 5,
+      depreciationMethod: "straight_line",
+      openingBookValue: null,
+      businessRate: 1,
+      bookAccountId: "acct_equipment",
+    });
+    const names = () =>
+      assist
+        .getState()
+        .listFixedAssets("fp-1")
+        .map((asset) => asset.name);
+
+    const reading = assist.getState().reloadAndWait();
+    expect(assist.getState().areFixedAssetsLoaded("fp-1")).toBe(true);
+    expect(names()).toEqual(["パソコン"]);
+    await reading;
+
+    expect(names()).toEqual(["パソコン", "カメラ"]);
+  });
+
+  it("rejects the wait for a read that failed, and shows it as the load error", async () => {
+    const fake = fakeBackend();
+    fake.fiscalPeriods.push(fakeFiscalPeriod({ id: "fp-1" }));
+    const { assist } = await startedStores(fake, "fp-1");
+    const failure = new Error("offline");
+    fake.rejectNext("fixedAssets.getAll", failure);
+
+    await expect(assist.getState().reloadAndWait()).rejects.toBe(failure);
+    expect(assist.getState().loadError).toBe(failure);
+  });
+
   it("adds, changes and removes a fixed asset of the selected period", async () => {
     const fake = fakeBackend();
     fake.fiscalPeriods.push(fakeFiscalPeriod({ id: "fp-1" }));
@@ -147,6 +189,7 @@ describe("createOpenkkAssistStore", () => {
       name: "前からある車",
       acquisitionDate: "2025-04-01",
       acquisitionCost: 1_200_000,
+      acquisitionPaidFrom: null,
       usefulLife: 6,
       depreciationMethod: "straight_line",
       openingBookValue: 1_049_700,

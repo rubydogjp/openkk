@@ -7,13 +7,13 @@ import {
 export const MAX_FIXED_ASSET_USEFUL_LIFE_YEARS = 100;
 export const FIRST_ACQUISITION_DATE_OF_STRAIGHT_LINE_METHOD = "2007-04-01";
 export const OLD_STRAIGHT_LINE_METHOD_MESSAGE =
-  "2007 年 3 月 31 日以前に取得した資産 (旧定額法) は台帳に入れられません。償却費は仕訳で入れてください。";
+  "2007 年 3 月 31 日以前に取得した資産 (旧定額法) は登録できません。償却費は仕訳で入れてください。";
 export const NOT_DEPRECIABLE_ACCOUNT_MESSAGE =
   "固定資産の勘定科目は、減価償却する科目から選んでください";
 const OLD_STRAIGHT_LINE_METHOD_REMAINING_LABEL = "償却費は仕訳で";
 const NOT_DEPRECIABLE_ACCOUNT_REMAINING_LABEL = "償却しない科目";
 const OLD_STRAIGHT_LINE_METHOD_ASSET_NOTICE =
-  "2007 年 3 月 31 日以前に取得した資産 (旧定額法) なので、台帳では償却費と売却・廃棄の仕訳を作らず、次の期間へも引き継ぎません。償却費と売却・廃棄は仕訳で入れてください。";
+  "2007 年 3 月 31 日以前に取得した資産 (旧定額法) なので、償却費と売却・廃棄の仕訳は自動で入らず、次の期間へも引き継ぎません。償却費と売却・廃棄は仕訳で入れてください。";
 
 type LedgerTerms = { acquisitionDate: string; bookAccountId: string | null };
 
@@ -42,7 +42,7 @@ export function assetOutsideTheLedgerNotice(
 ): string {
   return isAcquiredUnderTheOldStraightLineMethod(asset)
     ? OLD_STRAIGHT_LINE_METHOD_ASSET_NOTICE
-    : `「${asset.accountName}」は減価償却しない科目なので、台帳では売却・廃棄の仕訳を作らず、次の期間へも引き継ぎません。売却・廃棄は仕訳で入れてください。`;
+    : `「${asset.accountName}」は減価償却しない科目なので、売却・廃棄の仕訳は自動で入らず、次の期間へも引き継ぎません。売却・廃棄は仕訳で入れてください。`;
 }
 
 function outsideTheLedgerRemainingLabel(asset: LedgerTerms): string {

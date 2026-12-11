@@ -1,7 +1,7 @@
 import { AppError, MAX_BOOK_FILE_BYTES } from "../../domain/index.js";
 import {
   INVALID_REQUEST_ERROR_CODE,
-  isOpenkkApiErrorDto,
+  isOpenkkApiErrorResponse,
 } from "../../ports/index.js";
 import {
   OpenkkBookFileError,
@@ -106,7 +106,8 @@ export function bookFileProblemMessage(error: unknown): string | null {
   if (error instanceof OpenkkBookFileError) {
     return PROBLEM_MESSAGES[error.problem];
   }
-  if (!(error instanceof AppError) && !isOpenkkApiErrorDto(error)) return null;
+  if (!(error instanceof AppError) && !isOpenkkApiErrorResponse(error))
+    return null;
   return error.code === INVALID_REQUEST_ERROR_CODE
     ? null
     : error.messageForUser;

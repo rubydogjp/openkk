@@ -148,6 +148,7 @@ describe("fixedAssetDraftDepreciationSnapshot", () => {
     bookAccountId: "acct_equipment",
     acquisitionDate: "2026-04-10",
     acquisitionCost: "1,200,000",
+    acquisitionPaidFrom: null,
     usefulLife: 5,
     depreciationRate: 0.2,
     openingBookValue: "",
@@ -234,6 +235,7 @@ describe("validateFixedAssetDraft", () => {
       bookAccountId: "acct_equipment",
       acquisitionDate: "2026-04-01",
       acquisitionCost: "180000",
+      acquisitionPaidFrom: null,
       usefulLife: 4,
       depreciationRate: 0.25,
       openingBookValue: "",
@@ -273,7 +275,7 @@ describe("validateFixedAssetDraft", () => {
         draft({ acquisitionDate: "2007-03-31", openingBookValue: "1,200,000" }),
       ),
     ).toBe(
-      "2007 年 3 月 31 日以前に取得した資産 (旧定額法) は台帳に入れられません。償却費は仕訳で入れてください。",
+      "2007 年 3 月 31 日以前に取得した資産 (旧定額法) は登録できません。償却費は仕訳で入れてください。",
     );
     expect(
       validate(

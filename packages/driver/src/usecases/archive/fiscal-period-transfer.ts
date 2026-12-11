@@ -32,6 +32,7 @@ export async function carryOverFromBackend(
   target: OpenkkBackendPort,
   targetPeriodId: string,
   createdAt: Date,
+  reversalEntryIds: string[] | null,
 ): Promise<FiscalPeriodApiRecord> {
   return target.fiscalPeriods.applyCarryoverFromArchive(targetPeriodId, {
     archive: await loadFiscalPeriodArchivePayload(
@@ -40,6 +41,7 @@ export async function carryOverFromBackend(
       createdAt,
     ),
     carryBalances: true,
+    reversalEntryIds,
     carryFixedAssets: true,
   });
 }

@@ -7,7 +7,7 @@ import type {
   FiscalPeriodOpeningApiRecord,
   OpenkkBackendPort,
 } from "../ports/index.js";
-import { isOpenkkApiErrorDto } from "../ports/index.js";
+import { isOpenkkApiErrorResponse } from "../ports/index.js";
 import { MAX_TEXT_FIELD_LENGTH } from "../domain/shared/text-limits.js";
 import {
   isMaterializedVirtualEntry,
@@ -142,8 +142,8 @@ async function checkRejectedWith(
 ): Promise<void> {
   const error = await rejectionOf(call, expectation);
   check(
-    isOpenkkApiErrorDto(error),
-    `${expectation} (the rejection must be an OpenkkApiErrorDto)`,
+    isOpenkkApiErrorResponse(error),
+    `${expectation} (the rejection must be an OpenkkApiErrorResponse)`,
   );
   check(
     error.statusCode === statusCode,
@@ -288,21 +288,11 @@ async function closedPeriod(
     }),
   );
   if (fixedAssetAcquisitionDate != null) {
-    await backend.entries.create(
-      period.id,
-      pairEntry(master, {
-        date: fixedAssetAcquisitionDate,
-        description: "ノートパソコンの購入",
-        debit: EQUIPMENT,
-        credit: OWNER_LOAN,
-        amount: LAPTOP_COST,
-        localId: null,
-      }),
-    );
     await backend.fixedAssets.create(period.id, {
       name: "ノートパソコン",
       acquisitionDate: fixedAssetAcquisitionDate,
       acquisitionCost: LAPTOP_COST,
+      acquisitionPaidFrom: "owner",
       usefulLife: 4,
       depreciationMethod: "straight_line",
       openingBookValue: null,
@@ -446,6 +436,7 @@ async function closedPeriodWithSharedUse(backend: OpenkkBackendPort): Promise<{
     name: "ノートパソコン",
     acquisitionDate: "2025-01-10",
     acquisitionCost: LAPTOP_COST,
+    acquisitionPaidFrom: null,
     usefulLife: 4,
     depreciationMethod: "straight_line",
     openingBookValue: null,
@@ -1382,6 +1373,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
       name: "ノートパソコン",
       acquisitionDate: "2026-01-10",
       acquisitionCost: 240_000,
+      acquisitionPaidFrom: null,
       usefulLife: 4,
       depreciationMethod: "straight_line",
       openingBookValue: null,
@@ -1421,6 +1413,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "ノートパソコン",
         acquisitionDate: "2026-01-10",
         acquisitionCost: 240_000,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         openingBookValue: null,
@@ -1451,6 +1444,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "前の年に買ったノートパソコン",
         acquisitionDate: "2025-06-01",
         acquisitionCost: 240_000,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         openingBookValue: 200_000,
@@ -1493,6 +1487,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "ノートパソコン",
         acquisitionDate: "2026-01-10",
         acquisitionCost: 240_000,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line" as const,
         openingBookValue: null,
@@ -1534,6 +1529,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "店舗",
         acquisitionDate: "2007-03-31",
         acquisitionCost: 3_000_000,
+        acquisitionPaidFrom: null,
         usefulLife: 22,
         depreciationMethod: "straight_line" as const,
         openingBookValue: 1_200_000,
@@ -1574,6 +1570,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "椅子",
         acquisitionDate: "2026-02-01",
         acquisitionCost: 150_000,
+        acquisitionPaidFrom: null,
         usefulLife: 1,
         depreciationMethod: "straight_line" as const,
         openingBookValue: null,
@@ -1665,6 +1662,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "ノートパソコン",
         acquisitionDate,
         acquisitionCost: LAPTOP_COST,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line" as const,
         openingBookValue,
@@ -1727,6 +1725,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "ノートパソコン",
         acquisitionDate: "2026-02-01",
         acquisitionCost: LAPTOP_COST,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         openingBookValue: null,
@@ -1788,6 +1787,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "ノートパソコン",
         acquisitionDate: "2026-02-01",
         acquisitionCost: LAPTOP_COST,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         openingBookValue: null,
@@ -1846,6 +1846,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "ノートパソコン",
         acquisitionDate: "2026-06-01",
         acquisitionCost: LAPTOP_COST,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         openingBookValue: LAPTOP_COST,
@@ -1871,6 +1872,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "カメラ",
         acquisitionDate: "2026-01-10",
         acquisitionCost: 240_000,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         openingBookValue: null,
@@ -1943,6 +1945,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "ノートパソコン",
         acquisitionDate: "2026-01-10",
         acquisitionCost: 240_000,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         openingBookValue: null,
@@ -2083,6 +2086,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "売ったカメラ",
         acquisitionDate: "2026-05-20",
         acquisitionCost: 240_000,
+        acquisitionPaidFrom: null,
       });
       await backend.fixedAssets.patch(period.id, sold.id, {
         status: "sold",
@@ -2095,6 +2099,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "下取りに出したカメラ",
         acquisitionDate: "2026-02-01",
         acquisitionCost: 180_000,
+        acquisitionPaidFrom: null,
         openingBookValue: 168_750,
       });
       await backend.fixedAssets.patch(period.id, tradedIn.id, {
@@ -2108,6 +2113,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "捨てた机",
         acquisitionDate: "2026-04-20",
         acquisitionCost: 120_000,
+        acquisitionPaidFrom: null,
       });
       await backend.fixedAssets.patch(period.id, scrapped.id, {
         status: "disposed",
@@ -2397,6 +2403,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "古いプリンター",
         acquisitionDate: "2019-04-01",
         acquisitionCost: 120_000,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         openingBookValue: 1,
@@ -2438,6 +2445,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
       const boughtLongAgo = {
         acquisitionDate: "2020-01-10",
         acquisitionCost: 120_000,
+        acquisitionPaidFrom: null,
         usefulLife: 5,
         depreciationMethod: "straight_line" as const,
         openingBookValue: 0,
@@ -2465,6 +2473,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "最後の年の会計ソフト",
         acquisitionDate: "2022-01-10",
         acquisitionCost: 150_000,
+        acquisitionPaidFrom: null,
         openingBookValue: 30_000,
         bookAccountId: accountId(master, SOFTWARE),
       });
@@ -2522,6 +2531,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
       await backend.fiscalPeriods.start(created.id);
       const asset = {
         acquisitionCost: 120_000,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line" as const,
         openingBookValue: null,
@@ -2580,6 +2590,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "今期に売った前の年の資産",
         acquisitionDate: "2026-11-10",
         acquisitionCost: 120_000,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         openingBookValue: 115_000,
@@ -2971,6 +2982,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "当期の資産",
         acquisitionDate: "2027-01-10",
         acquisitionCost: 120_000,
+        acquisitionPaidFrom: null,
         usefulLife: 4,
         depreciationMethod: "straight_line",
         openingBookValue: null,
@@ -3440,6 +3452,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
             target,
             opened.id,
             CLOSING_DAY,
+            null,
           );
           const linesOf = (period: FiscalPeriodApiRecord) =>
             JSON.stringify(
@@ -3468,6 +3481,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
                 closings: [],
               },
               carryBalances: true,
+              reversalEntryIds: null,
               carryFixedAssets: true,
             }),
             "a carryover from a file that is not a fiscal period archive is refused",
@@ -3491,6 +3505,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
             target,
             withReversal.id,
             CLOSING_DAY,
+            null,
           );
 
           check(
@@ -3506,7 +3521,78 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
                 (await storedPeriod(target, withReversal.id)).opening.journals,
                 withReversal.opening.journals,
               ),
-            "the reversal the opening already had is kept, as a file of another backend cannot choose reversals",
+            "the reversal the opening already had is kept, when no reversals are chosen",
+          );
+        });
+      });
+    },
+  },
+
+  {
+    name: "makes the reversals chosen in a period of another backend as createNext makes them, and refuses an entry that period does not hold",
+    async run(open) {
+      await withSubject(open, async (source) => {
+        const carriedHere = await nextPeriodWithCarriedReversal(source);
+        const closed = (await source.fiscalPeriods.getAll()).find(
+          (period) => period.startDate === PERIOD_2025.startDate,
+        )!;
+        const accrual = (await source.entries.getAll(closed.id)).find(
+          (entry) => entry.description === "12月分の通信費",
+        )!;
+        const shapeOf = (period: FiscalPeriodApiRecord) =>
+          period.opening.journals.map((journal) => ({
+            date: journal.date,
+            description: journal.description,
+            lines: journal.lines.map((line) => [
+              line.side,
+              line.bookAccountId,
+              line.amount,
+            ]),
+          }));
+        await withSubject(open, async (target) => {
+          const opened = await target.fiscalPeriods.create(PERIOD_2026);
+
+          await checkRejectedWith(
+            HTTP_NOT_FOUND,
+            carryOverFromBackend(
+              source,
+              closed,
+              target,
+              opened.id,
+              CLOSING_DAY,
+              ["entry-the-period-does-not-hold"],
+            ),
+            "a reversal of an entry the period of the other backend does not hold is refused",
+          );
+          const carried = await carryOverFromBackend(
+            source,
+            closed,
+            target,
+            opened.id,
+            CLOSING_DAY,
+            [accrual.id],
+          );
+
+          check(
+            carried.opening.journals.length === 1 &&
+              sameInAnyOrder(shapeOf(carried), shapeOf(carriedHere)) &&
+              sameInAnyOrder(
+                shapeOf(await storedPeriod(target, opened.id)),
+                shapeOf(carriedHere),
+              ),
+            "the reversal chosen in the period of the other backend is made as createNext makes it",
+          );
+          const cleared = await carryOverFromBackend(
+            source,
+            closed,
+            target,
+            opened.id,
+            CLOSING_DAY,
+            [],
+          );
+          check(
+            cleared.opening.journals.length === 0,
+            "choosing no reversals clears the reversals of the opening",
           );
         });
       });
@@ -3682,6 +3768,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "最後の年のパソコン",
         acquisitionDate: "2023-01-10",
         acquisitionCost: 300_000,
+        acquisitionPaidFrom: null,
         openingBookValue: 30_000,
       });
       const softwareInItsLastYear = await backend.fixedAssets.create(
@@ -3691,6 +3778,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
           name: "最後の年の会計ソフト",
           acquisitionDate: "2023-01-10",
           acquisitionCost: 300_000,
+          acquisitionPaidFrom: null,
           openingBookValue: 30_000,
           bookAccountId: accountId(master, SOFTWARE),
         },
@@ -3700,6 +3788,7 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         name: "高く売れたカメラ",
         acquisitionDate: "2026-02-01",
         acquisitionCost: 200_000,
+        acquisitionPaidFrom: null,
         openingBookValue: null,
       });
       await backend.fixedAssets.patch(period.id, soldAtAGain.id, {
@@ -3791,6 +3880,111 @@ export const BACKEND_CONTRACT_CASES: BackendContractCase[] = [
         HTTP_NOT_FOUND,
         backend.entries.getAll(period.id),
         "the entries of a removed period are gone",
+      );
+    },
+  ),
+
+  contractCase(
+    "books the purchase of a fixed asset bought in the period against what paid for it, refuses one for an asset bought before the period, and closes only with it",
+    async (backend) => {
+      const master = await loadLatestJournalMaster(backend);
+      const period = await journalizingPeriod(backend);
+      const asset = {
+        usefulLife: 5,
+        depreciationMethod: "straight_line" as const,
+        businessRate: 0.8,
+        bookAccountId: accountId(master, EQUIPMENT),
+      };
+      const printer = await backend.fixedAssets.create(period.id, {
+        ...asset,
+        name: "プリンター",
+        acquisitionDate: "2026-05-12",
+        acquisitionCost: 300_000,
+        acquisitionPaidFrom: "payable",
+        openingBookValue: null,
+      });
+      check(
+        printer.acquisitionPaidFrom === "payable",
+        "what paid for the purchase is stored with the fixed asset",
+      );
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.fixedAssets.create(period.id, {
+          ...asset,
+          name: "前の年に買ったプリンター",
+          acquisitionDate: "2025-06-01",
+          acquisitionCost: 300_000,
+          acquisitionPaidFrom: "bank",
+          openingBookValue: 250_000,
+        }),
+        "a purchase entry for an asset bought before the period is refused",
+      );
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.fixedAssets.patch(period.id, printer.id, {
+          acquisitionDate: "2025-12-31",
+          openingBookValue: 300_000,
+        }),
+        "moving the acquisition of an asset with a purchase entry before the period is refused",
+      );
+      await checkRejectedWith(
+        HTTP_BAD_REQUEST,
+        backend.fixedAssets.patch(period.id, printer.id, {
+          acquisitionPaidFrom: "receivable",
+        } as unknown as Parameters<
+          OpenkkBackendPort["fixedAssets"]["patch"]
+        >[2]),
+        "a payment source it does not know is refused",
+      );
+      const paidInCash = await backend.fixedAssets.patch(
+        period.id,
+        printer.id,
+        { acquisitionPaidFrom: "cash" },
+      );
+      check(
+        paidInCash.acquisitionPaidFrom === "cash" &&
+          paidInCash.acquisitionDate === "2026-05-12",
+        "a patch changes what paid for the purchase and leaves the rest",
+      );
+
+      const preClosed = await backend.preClosings.run(period.id);
+      const closingEntries = buildFinalClosingPayload(
+        await loadFiscalPeriodReportInput(backend, preClosed, CLOSING_DAY),
+        master,
+      );
+      const purchaseLocalId = `virtual:virtual-fixed-asset-purchase-${printer.id}`;
+      const purchase = closingEntries.find(
+        (entry) => entry.localId === purchaseLocalId,
+      );
+      const amountOf = (side: "debit" | "credit", name: string) =>
+        purchase?.lines.find(
+          (line) =>
+            line.side === side &&
+            line.bookAccountId === accountId(master, name),
+        )?.amount ?? null;
+      check(
+        purchase != null &&
+          purchase.date === "2026-05-12" &&
+          purchase.lines.length === 2 &&
+          amountOf("debit", EQUIPMENT) === 300_000 &&
+          amountOf("credit", CASH) === 300_000,
+        "the closing books the purchase on the acquisition date against the cash that paid for it",
+      );
+      await checkRejectedWith(
+        HTTP_CONFLICT,
+        backend.closings.run(
+          period.id,
+          closingEntries.filter((entry) => entry !== purchase),
+        ),
+        "a closing without the purchase entry is refused",
+      );
+      const closed = await backend.closings.run(period.id, closingEntries);
+      check(closed.phase === "post_closing", "the closing with it is accepted");
+      check(
+        (await backend.entries.getAll(period.id)).some(
+          (entry) => entry.localId === purchaseLocalId,
+        ),
+        "the purchase entry is stored with the closing",
       );
     },
   ),

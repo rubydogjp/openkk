@@ -13,6 +13,7 @@ import {
   buildVirtualFixedAssetRows,
   buildVirtualFixedAssetEntries,
   buildVirtualOpeningCarryoverEntries,
+  depreciatedFixedAssetIdOf,
   withClosingVirtualEntries,
 } from "./virtual-entries.js";
 
@@ -25,6 +26,7 @@ function depreciatingAsset(overrides: Partial<FixedAsset> = {}): FixedAsset {
     status: "active",
     acquisitionDate: "2025-01-01",
     acquisitionCost: 1_200_000,
+    acquisitionPaidFrom: null,
     usefulLife: 5,
     depreciationRate: 0.2,
     openingBookValue: 960_000,
@@ -424,6 +426,102 @@ describe("generated entry records", () => {
     });
 
     expect(record?.businessRate).toBe(0.3333333333333333);
+  });
+});
+
+describe("the purchase entry of a fixed asset", () => {
+  const boughtInThePeriod = (
+    acquisitionPaidFrom: FixedAsset["acquisitionPaidFrom"],
+  ) =>
+    depreciatingAsset({
+      name: "プリンター",
+      acquisitionDate: "2026-05-12",
+      acquisitionCost: 300_000,
+      openingBookValue: null,
+      businessRate: 0.8,
+      acquisitionPaidFrom,
+    });
+  const entriesOf = (asset: FixedAsset) =>
+    buildVirtualFixedAssetEntries({
+      masterSetId: "jp-2026",
+      fiscalPeriodId: "fp-2026",
+      assets: [asset],
+      periodStartDate: "2026-01-01",
+      periodEndDate: "2026-12-31",
+    });
+  const PURCHASE_LOCAL_ID = "virtual:virtual-fixed-asset-purchase-fa-1";
+
+  it("books the asset against what paid for it on the acquisition date, the same entry the engine expects at closing", () => {
+    const purchase = entriesOf(boughtInThePeriod("payable")).find(
+      (entry) => entry.localId === PURCHASE_LOCAL_ID,
+    );
+
+    expect(purchase).toMatchObject({
+      date: "2026-05-12",
+      description: "プリンターの購入",
+      businessRate: 0.8,
+      lines: [
+        {
+          side: "debit",
+          accountName: "工具器具備品",
+          bookAccountId: "acct_equipment",
+          amount: "300,000",
+          taxCategoryId: "tax_10",
+        },
+        {
+          side: "credit",
+          accountName: "未払金",
+          bookAccountId: "acct_accrued_expense",
+          amount: "300,000",
+          taxCategoryId: "tax_10",
+        },
+      ],
+    });
+  });
+
+  it("credits the account of each payment source", () => {
+    const creditOf = (source: NonNullable<FixedAsset["acquisitionPaidFrom"]>) =>
+      entriesOf(boughtInThePeriod(source))
+        .find((entry) => entry.localId === PURCHASE_LOCAL_ID)
+        ?.lines.find((line) => line.side === "credit")?.accountName;
+
+    expect(creditOf("bank")).toBe("普通預金");
+    expect(creditOf("cash")).toBe("現金");
+    expect(creditOf("payable")).toBe("未払金");
+    expect(creditOf("owner")).toBe("事業主借");
+  });
+
+  it("books no purchase entry when the asset does not ask for one, and the depreciation stays the same", () => {
+    const withPurchase = entriesOf(boughtInThePeriod("bank"));
+    const withoutPurchase = entriesOf(boughtInThePeriod(null));
+
+    expect(
+      withoutPurchase.some((entry) => entry.localId === PURCHASE_LOCAL_ID),
+    ).toBe(false);
+    expect(
+      withPurchase.filter((entry) => entry.localId !== PURCHASE_LOCAL_ID),
+    ).toEqual(withoutPurchase);
+  });
+
+  it("shows the purchase row in the acquisition month with the fixed asset badge", () => {
+    const rows = buildVirtualFixedAssetRows({
+      masterSetId: "jp-2026",
+      fiscalPeriodId: "fp-2026",
+      assets: [boughtInThePeriod("cash")],
+      periodStartDate: "2026-01-01",
+      periodEndDate: "2026-12-31",
+      yearMonth: "2026-05",
+    });
+
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.virtual?.kind === "fixed_asset")).toBe(true);
+  });
+
+  it("is not read as the depreciation of an asset whose ID starts with purchase-", () => {
+    expect(depreciatedFixedAssetIdOf(PURCHASE_LOCAL_ID)).toBeNull();
+    expect(depreciatedFixedAssetIdOf("virtual:virtual-fixed-asset-fa-1")).toBe(
+      "fa-1",
+    );
   });
 });
 

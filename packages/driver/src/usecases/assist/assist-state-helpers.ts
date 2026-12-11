@@ -1,12 +1,16 @@
 import {
   draftBusinessRate,
+  fixedAssetDraftAcquisitionPaidFrom,
   fixedAssetDraftOpeningBookValue,
   fixedAssetStatusRequiresDisposal,
   parseAmount,
   type FixedAssetDraft,
   type FixedAsset,
 } from "../../domain/index.js";
-import type { FixedAssetPatchInput } from "../../ports/index.js";
+import type {
+  FixedAssetCreateInput,
+  FixedAssetPatchInput,
+} from "../../ports/index.js";
 
 export function upsertFixedAsset(
   current: FixedAsset[],
@@ -24,6 +28,27 @@ export function listFixedAssetsForPeriod(
   return assets.filter((asset) => asset.fiscalPeriodId === fiscalPeriodId);
 }
 
+export function fixedAssetDraftToCreateInput(
+  draft: FixedAssetDraft,
+  bookAccountId: string,
+  periodStartDate: string,
+): FixedAssetCreateInput {
+  return {
+    name: draft.name,
+    acquisitionDate: draft.acquisitionDate,
+    acquisitionCost: parseAmount(draft.acquisitionCost),
+    acquisitionPaidFrom: fixedAssetDraftAcquisitionPaidFrom(
+      draft,
+      periodStartDate,
+    ),
+    usefulLife: draft.usefulLife,
+    depreciationMethod: "straight_line",
+    openingBookValue: fixedAssetDraftOpeningBookValue(draft, periodStartDate),
+    businessRate: fixedAssetDraftBusinessRate(draft),
+    bookAccountId,
+  };
+}
+
 export function fixedAssetDraftToPatch(
   draft: FixedAssetDraft,
   bookAccountId: string,
@@ -33,6 +58,10 @@ export function fixedAssetDraftToPatch(
     name: draft.name,
     acquisitionDate: draft.acquisitionDate,
     acquisitionCost: parseAmount(draft.acquisitionCost),
+    acquisitionPaidFrom: fixedAssetDraftAcquisitionPaidFrom(
+      draft,
+      periodStartDate,
+    ),
     usefulLife: draft.usefulLife,
     openingBookValue: fixedAssetDraftOpeningBookValue(draft, periodStartDate),
     businessRate: fixedAssetDraftBusinessRate(draft),

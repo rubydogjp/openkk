@@ -2,12 +2,10 @@ import {
   AppError,
   computeFixedAssetPeriodDepreciation,
   depreciationTermsOf,
-  fixedAssetDraftOpeningBookValue,
   fixedAssetPreviewAsOf,
   assertFixedAssetTermsFitThePeriod,
   mapFixedAsset,
   mapOpeningJournalToRecord,
-  parseAmount,
   type BookAccount,
   type BookAccountType,
   type FiscalPeriod,
@@ -38,7 +36,7 @@ import {
   type ReadableState,
 } from "../shared/observable-state.js";
 import {
-  fixedAssetDraftBusinessRate,
+  fixedAssetDraftToCreateInput,
   fixedAssetDraftToPatch,
   listFixedAssetsForPeriod,
   upsertFixedAsset,
@@ -61,6 +59,7 @@ export type AssistState = {
 
   loadError: unknown;
   reload: () => void;
+  reloadAndWait: () => Promise<void>;
   readCarriedFixedAssetsOf: (source: {
     id: string;
     startDate: string;
@@ -237,7 +236,7 @@ export function createOpenkkAssistStore(dependencies: {
   };
   masterSetsStore.subscribe(followMasterSets);
 
-  const loadFixedAssets = () => {
+  const readFixedAssets = async (): Promise<void> => {
     fixedAssetsLoadGeneration += 1;
     const generation = fixedAssetsLoadGeneration;
     const scope = readScope();
@@ -263,39 +262,36 @@ export function createOpenkkAssistStore(dependencies: {
       !app.getState().isAuthOperationCurrent(authOperationVersion);
     const isSuperseded = () =>
       isReplaced() || !periodVersions.isCurrent(fiscalPeriodId, readVersion);
-    void (async () => {
-      try {
-        const remote = await backend.fixedAssets.getAll(fiscalPeriodId);
-        if (isReplaced()) return;
-        if (isSuperseded()) {
-          loadFixedAssets();
-          return;
-        }
-        const fixedAssets = remote.map((asset) => {
-          const range = fiscalPeriodRangeOf(scope, asset);
-          assertFixedAssetTermsFitThePeriod(asset, range);
-          return mapFixedAsset(
-            asset,
-            accountNameById[asset.bookAccountId] ?? null,
-            scope.previewAsOf,
-            range,
-          );
-        });
-        update({
-          fixedAssets,
-          loadedFixedAssetsFiscalPeriodId: fiscalPeriodId,
-          fixedAssetsLoadError: null,
-        });
-      } catch (error) {
-        if (isReplaced()) return;
-        if (isSuperseded()) {
-          loadFixedAssets();
-          return;
-        }
-        console.error("[openkk] fixed assets load failed:", error);
-        update({ fixedAssetsLoadError: error });
-      }
-    })();
+    try {
+      const remote = await backend.fixedAssets.getAll(fiscalPeriodId);
+      if (isReplaced()) return;
+      if (isSuperseded()) return await readFixedAssets();
+      const fixedAssets = remote.map((asset) => {
+        const range = fiscalPeriodRangeOf(scope, asset);
+        assertFixedAssetTermsFitThePeriod(asset, range);
+        return mapFixedAsset(
+          asset,
+          accountNameById[asset.bookAccountId] ?? null,
+          scope.previewAsOf,
+          range,
+        );
+      });
+      update({
+        fixedAssets,
+        loadedFixedAssetsFiscalPeriodId: fiscalPeriodId,
+        fixedAssetsLoadError: null,
+      });
+    } catch (error) {
+      if (isReplaced()) return;
+      if (isSuperseded()) return await readFixedAssets();
+      console.error("[openkk] fixed assets load failed:", error);
+      update({ fixedAssetsLoadError: error });
+      throw error;
+    }
+  };
+
+  const loadFixedAssets = () => {
+    readFixedAssets().catch(() => undefined);
   };
 
   const followDependencies = () => {
@@ -369,19 +365,10 @@ export function createOpenkkAssistStore(dependencies: {
         draft.bookAccountId,
       );
       try {
-        const created = await backend.fixedAssets.create(fiscalPeriodId, {
-          name: draft.name,
-          acquisitionDate: draft.acquisitionDate,
-          acquisitionCost: parseAmount(draft.acquisitionCost),
-          usefulLife: draft.usefulLife,
-          depreciationMethod: "straight_line",
-          openingBookValue: fixedAssetDraftOpeningBookValue(
-            draft,
-            period.startDate,
-          ),
-          businessRate: fixedAssetDraftBusinessRate(draft),
-          bookAccountId: accountId,
-        });
+        const created = await backend.fixedAssets.create(
+          fiscalPeriodId,
+          fixedAssetDraftToCreateInput(draft, accountId, period.startDate),
+        );
         app.getState().assertAuthOperationCurrent(authOperationVersion);
         if (isSelectedFiscalPeriod(fiscalPeriodId)) {
           const mapped = mapStoredFixedAsset(created);
@@ -461,6 +448,12 @@ export function createOpenkkAssistStore(dependencies: {
         if (master.masterSets != null) return;
       }
       loadFixedAssets();
+    },
+    async reloadAndWait() {
+      if (data.getState().masterSets == null) {
+        await masterSetsStore.loadAndWait();
+      }
+      await readFixedAssets();
     },
     async readCarriedFixedAssetsOf(source: {
       id: string;

@@ -12,6 +12,7 @@ const SOLD_LAND: FixedAsset = {
   status: "sold",
   acquisitionDate: "2020-04-01",
   acquisitionCost: 5_000_000,
+  acquisitionPaidFrom: null,
   usefulLife: 1,
   depreciationRate: 1,
   openingBookValue: 5_000_000,
