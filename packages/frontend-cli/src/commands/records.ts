@@ -1,13 +1,22 @@
 import {
   buildBookAccountLabels,
+  formatAmount,
   isOpeningCarryoverCandidate,
+  journalEntryNumber,
   loadEntryRecords,
   loadJournalMaster,
+  parseAmount,
+  type EntryRecord,
   type FiscalPeriodApiRecord,
   type OpenkkBackendPort,
 } from "@rubydogjp/openkk-driver";
 
-import { cliRefusal, type CliOutput } from "../cli-output.js";
+import { CliUsageError, cliRefusal, type CliOutput } from "../cli-output.js";
+
+const PLAIN_SHELL_WORD = /^[A-Za-z0-9_,.:@%+=/-]+$/;
+
+export const ALL_REVERSALS = "all";
+export const NO_REVERSALS = "none";
 
 export function requireAccountByExactName<
   T extends Parameters<typeof buildBookAccountLabels>[0][number],
@@ -28,19 +37,88 @@ export function requireAccountByExactName<
   throw cliRefusal(`勘定科目「${accountName}」が見つかりません`);
 }
 
-export async function countReversalCandidates(
+export async function loadReversalCandidates(
   backend: OpenkkBackendPort,
   period: FiscalPeriodApiRecord,
-): Promise<number> {
+): Promise<EntryRecord[]> {
   const master = await loadJournalMaster(backend, period.masterSetId);
   const entries = await loadEntryRecords(backend, period.id, master);
-  return entries.filter((entry) => isOpeningCarryoverCandidate(entry, period))
-    .length;
+  return entries.filter((entry) => isOpeningCarryoverCandidate(entry, period));
 }
 
-export function tellReversalCandidates(output: CliOutput, count: number): void {
-  if (count === 0) return;
+export function shellWord(value: string): string {
+  return PLAIN_SHELL_WORD.test(value)
+    ? value
+    : `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+export function parseReversalsOption(input: string): string[] | null {
+  if (input === ALL_REVERSALS) return null;
+  if (input === NO_REVERSALS) return [];
+  const numbers = input.split(",").map((number) => number.trim());
+  if (numbers.some((number) => number === "")) {
+    throw new CliUsageError(
+      `--reversals には仕訳番号をカンマ区切りで (全部なら ${ALL_REVERSALS}、作らないなら ${NO_REVERSALS}) 指定してください: ${input}`,
+    );
+  }
+  return numbers;
+}
+
+export function chooseReversals(
+  candidates: ReadonlyArray<EntryRecord>,
+  input: string | null,
+): string[] | null {
+  if (input == null) return null;
+  const numbers = parseReversalsOption(input);
+  if (numbers == null) return candidates.map((candidate) => candidate.id);
+  return numbers.map((number) => {
+    const candidate = candidates.find(
+      (entry) => journalEntryNumber(entry) === number,
+    );
+    if (candidate == null) {
+      throw cliRefusal(
+        candidates.length === 0
+          ? `仕訳番号「${number}」は再振替の候補にありません。引き継ぎ元に再振替の候補の仕訳はありません。`
+          : `仕訳番号「${number}」は再振替の候補にありません。候補は ${candidates.map((entry) => journalEntryNumber(entry)).join("・")} です。`,
+      );
+    }
+    return candidate.id;
+  });
+}
+
+export function tellReversalCandidates(
+  output: CliOutput,
+  candidates: ReadonlyArray<EntryRecord>,
+  chosen: ReadonlyArray<string> | null,
+  replacedReversalCount: number,
+): void {
+  if (chosen != null) {
+    output.line(
+      chosen.length > 0
+        ? `再振替を ${chosen.length} 件作りました`
+        : replacedReversalCount > 0
+          ? `再振替を消しました (${replacedReversalCount} 件)`
+          : "再振替は作っていません",
+    );
+    return;
+  }
+  if (candidates.length === 0) return;
   output.line(
-    `再振替の候補の仕訳が ${count} 件あります。コマンドは再振替を作らないので、要るものは仕訳で入れてください。`,
+    `再振替の候補の仕訳が ${candidates.length} 件あります。再振替を作るときは --reversals に仕訳番号をカンマ区切りで (全部なら ${ALL_REVERSALS}) 付けてください:`,
+  );
+  for (const candidate of candidates) {
+    output.line(`  ${formatReversalCandidate(candidate)}`);
+  }
+}
+
+function formatReversalCandidate(entry: EntryRecord): string {
+  const lines = entry.lines
+    .map(
+      (line) =>
+        `${line.side === "debit" ? "借" : "貸"} ${line.accountName} ${formatAmount(parseAmount(line.amount))}`,
+    )
+    .join(" / ");
+  return [journalEntryNumber(entry), entry.date, lines, entry.description].join(
+    "  ",
   );
 }

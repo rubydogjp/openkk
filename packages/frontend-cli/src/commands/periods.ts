@@ -13,7 +13,11 @@ import {
 import type { FiscalPeriodApiRecord } from "@rubydogjp/openkk-driver";
 
 import { CliUsageError, cliRefusal } from "../cli-output.js";
-import { countReversalCandidates, tellReversalCandidates } from "./records.js";
+import {
+  chooseReversals,
+  loadReversalCandidates,
+  tellReversalCandidates,
+} from "./records.js";
 import {
   writeCopiedBook,
   writeNewBook,
@@ -172,7 +176,9 @@ export async function runPeriodsCommand(
       const startDate = options.start ?? suggestion.startDate;
       const endDate = options.end ?? suggestion.endDate;
       assertFiscalPeriodInput(name, startDate, endDate, null);
-      const reversalCandidates = await countReversalCandidates(backend, source);
+      const candidates = await loadReversalCandidates(backend, source);
+      const chosen = chooseReversals(candidates, options.reversals);
+      const reversalCandidates = candidates.length;
       if (options.out != null) {
         const bookPath = input.files.resolve(options.out);
         const carriedOver = isReadyForCarryover(source);
@@ -189,6 +195,7 @@ export async function runPeriodsCommand(
                 book.backend,
                 created.id,
                 input.today(),
+                chosen ?? [],
               )
             : created;
         });
@@ -204,11 +211,11 @@ export async function runPeriodsCommand(
         output.line(
           `次の期間のファイルを作りました: ${bookPath}  ${formatPeriodRow(period)}`,
         );
-        if (carriedOver) tellReversalCandidates(output, reversalCandidates);
+        if (carriedOver) tellReversalCandidates(output, candidates, chosen, 0);
         output.line(
           carriedOver
             ? "期首のBSと固定資産を引き継ぎました"
-            : `${source.name} はまだ本締めと書類の受け取りを終えていないので、引き継いでいません。終えたら openkk --file ${shellQuoted(bookPath)}${input.userOption == null ? "" : ` --user ${shellQuoted(input.userOption)}`} opening carry ${period.id} --from ${shellQuoted(input.bookPath)} --from-period ${source.id} で引き継げます。`,
+            : `${source.name} はまだ本締めと書類の受け取りを終えていないので、引き継いでいません。終えたら openkk --file ${shellQuoted(bookPath)}${input.userOption == null ? "" : ` --user ${shellQuoted(input.userOption)}`} opening carry ${period.id} --from ${shellQuoted(input.bookPath)} --from-period ${source.id}${options.reversals == null ? "" : ` --reversals ${shellQuoted(options.reversals)}`} で引き継げます。`,
         );
         return;
       }
@@ -218,7 +225,7 @@ export async function runPeriodsCommand(
         startDate,
         endDate,
         carryBalances: true,
-        reversalEntryIds: [],
+        reversalEntryIds: chosen ?? [],
         carryFixedAssets: true,
       });
       if (options.json) {
@@ -231,7 +238,7 @@ export async function runPeriodsCommand(
         return;
       }
       output.line(`次の期間を作成しました: ${formatPeriodRow(created)}`);
-      tellReversalCandidates(output, reversalCandidates);
+      tellReversalCandidates(output, candidates, chosen, 0);
       return;
     }
     case "export": {

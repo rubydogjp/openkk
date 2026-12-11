@@ -24,6 +24,14 @@ export const CLI_STRING_OPTIONS = [
   "from",
   "from-period",
   "items",
+  "account",
+  "cost",
+  "life",
+  "opening-book-value",
+  "paid-from",
+  "price",
+  "proceeds-to",
+  "reversals",
 ] as const;
 
 export const CLI_FLAG_OPTIONS = ["json", "yes"] as const;
@@ -46,6 +54,14 @@ export type CliOptions = {
   from: string | null;
   fromPeriod: string | null;
   items: string | null;
+  account: string | null;
+  cost: string | null;
+  life: string | null;
+  openingBookValue: string | null;
+  paidFrom: string | null;
+  price: string | null;
+  proceedsTo: string | null;
+  reversals: string | null;
   json: boolean;
   yes: boolean;
 };
@@ -69,6 +85,14 @@ export function readCliOptions(
     from: text("from"),
     fromPeriod: text("from-period"),
     items: text("items"),
+    account: text("account"),
+    cost: text("cost"),
+    life: text("life"),
+    openingBookValue: text("opening-book-value"),
+    paidFrom: text("paid-from"),
+    price: text("price"),
+    proceedsTo: text("proceeds-to"),
+    reversals: text("reversals"),
     json: flag("json"),
     yes: flag("yes"),
   };

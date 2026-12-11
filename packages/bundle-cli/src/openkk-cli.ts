@@ -9,7 +9,7 @@ import { openCliBook } from "./book.js";
 
 export const DEFAULT_CLI_FILE = "book.openkk";
 export const CLI_FILE_ENV = "OPENKK_FILE";
-const CLI_TITLE = "オープン会計 CLI (ベータ)";
+const CLI_TITLE = "オープン会計 CLI";
 
 export function runOpenkkCli(
   argv: readonly string[],

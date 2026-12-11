@@ -16,6 +16,8 @@ import type { OpenkkBackendPort } from "@rubydogjp/openkk-driver";
 import type { OpenkkBackendApi } from "@rubydogjp/openkk-backend-api";
 import { createOpenkkEmbeddedBackendAdapter } from "@rubydogjp/openkk-embedded-backend-adapter";
 
+import { openBookFile } from "@rubydogjp/openkk-file-adapter";
+
 import { openCliBook } from "./book.js";
 import { CLI_FILE_ENV, DEFAULT_CLI_FILE, runOpenkkCli } from "./openkk-cli.js";
 
@@ -86,6 +88,49 @@ async function startedPeriod(
   const id = (JSON.parse(created.stdout) as { id: string }).id;
   await run("periods", "start", id);
   return id;
+}
+
+const LAPTOP_OPTIONS = [
+  "--name",
+  "ノートパソコン",
+  "--account",
+  "工具器具備品",
+  "--date",
+  "2026-01-10",
+  "--cost",
+  "240,000",
+  "--life",
+  "4",
+];
+
+async function closedPeriodWithAccrual(
+  run: ReturnType<typeof workspace>["run"],
+): Promise<{ id: string; accrualNumber: string }> {
+  const id = await startedPeriod(run);
+  await run("opening", "set", id, "現金=100000", "元入金=100000");
+  const accrual = await run(
+    "entries",
+    "add",
+    id,
+    "--date",
+    "2026-12-31",
+    "--debit",
+    "通信費",
+    "--credit",
+    "未払金",
+    "--amount",
+    "5000",
+    "--description",
+    "12月分の通信費",
+    "--json",
+  );
+  await run("closing", "pre", id, "--yes");
+  await run("closing", "final", id, "--yes");
+  await run("periods", "receive", id);
+  return {
+    id,
+    accrualNumber: (JSON.parse(accrual.stdout) as { id: string }).id,
+  };
 }
 
 describe("openkk cli", () => {
@@ -795,6 +840,7 @@ describe("openkk cli", () => {
       name: "前の年に買って手で入れた机",
       acquisitionDate: "2026-06-01",
       acquisitionCost: 150000,
+      acquisitionPaidFrom: null,
       usefulLife: 8,
       depreciationMethod: "straight_line",
       openingBookValue: 139_063,
@@ -1574,6 +1620,7 @@ describe("openkk cli", () => {
       name: "ノートパソコン",
       acquisitionDate: "2026-01-10",
       acquisitionCost: 240000,
+      acquisitionPaidFrom: null,
       usefulLife: 4,
       depreciationMethod: "straight_line",
       openingBookValue: null,
@@ -1594,6 +1641,363 @@ describe("openkk cli", () => {
     expect(written.stdout).toContain("財務諸表を書き出しました");
     expect(fsHtml).toContain("300,000");
     expect(fsHtml).toContain("減価償却費");
+  });
+
+  it("adds a fixed asset bought in the period with its purchase entry, lists it, and books the purchase in the journal", async () => {
+    const { run } = workspace();
+    const id = await startedPeriod(run);
+
+    const added = await run(
+      "fixed-assets",
+      "add",
+      id,
+      ...LAPTOP_OPTIONS,
+      "--paid-from",
+      "owner",
+    );
+
+    expect(added.stderr).toBe("");
+    expect(added.code).toBe(0);
+    const assetId =
+      /^追加しました: (\S+)  ノートパソコン\n$/.exec(added.stdout)?.[1] ?? null;
+    expect(assetId).not.toBeNull();
+    expect((await run("fixed-assets", "list", id)).stdout).toBe(
+      `${assetId}  ノートパソコン  工具器具備品  取得 2026-01-10  240,000 円  償却中  帳簿価額 180,000 円  購入の仕訳 個人の口座・財布 (事業主借)\n`,
+    );
+    const journal = await run("report", id, "journal");
+    expect(journal.stdout).toContain("ノートパソコンの購入");
+    expect(journal.stdout).toContain("事業主借");
+  });
+
+  it("refuses a fixed asset the ledger cannot take, and asks before a purchase entry that a saved entry already books", async () => {
+    const { run } = workspace();
+    const id = await startedPeriod(run);
+    const add = (...extra: string[]) =>
+      run("fixed-assets", "add", id, ...LAPTOP_OPTIONS, ...extra);
+
+    const boughtBefore = await run(
+      "fixed-assets",
+      "add",
+      id,
+      "--name",
+      "古いパソコン",
+      "--account",
+      "工具器具備品",
+      "--date",
+      "2025-03-01",
+      "--cost",
+      "240000",
+      "--life",
+      "4",
+      "--opening-book-value",
+      "190000",
+      "--paid-from",
+      "bank",
+    );
+    const noOpeningValue = await run(
+      "fixed-assets",
+      "add",
+      id,
+      "--name",
+      "古いパソコン",
+      "--account",
+      "工具器具備品",
+      "--date",
+      "2025-03-01",
+      "--cost",
+      "240000",
+      "--life",
+      "4",
+    );
+    const land = await run(
+      "fixed-assets",
+      "add",
+      id,
+      ...LAPTOP_OPTIONS.map((option) =>
+        option === "工具器具備品" ? "土地" : option,
+      ),
+    );
+
+    expect(boughtBefore.stderr).toBe(
+      "エラー: 期首より前に取得した資産には購入の仕訳を作れません。--paid-from を外してください (直すときは --paid-from none)。\n",
+    );
+    expect(noOpeningValue.stderr).toBe(
+      "エラー: 期首より前に取得した資産は --opening-book-value で期首の未償却残高を指定してください\n",
+    );
+    expect(land.stderr).toContain(
+      "エラー: 「土地」は減価償却する固定資産の科目ではありません。",
+    );
+    expect((await run("fixed-assets", "list", id)).stdout).toBe(
+      "固定資産はまだありません\n",
+    );
+
+    await run(
+      "entries",
+      "add",
+      id,
+      "--date",
+      "2026-01-12",
+      "--debit",
+      "工具器具備品",
+      "--credit",
+      "普通預金",
+      "--amount",
+      "240000",
+      "--description",
+      "パソコン",
+    );
+    const asked = await add("--paid-from", "bank");
+    const withoutPurchase = await add();
+
+    expect(asked.code).not.toBe(0);
+    expect(asked.stderr).toBe(
+      "エラー: 科目と金額が同じ仕訳がすでに存在します。保存すると重複する可能性があります。このまま保存するときは --yes を付けてください。\n  2026-01-12「パソコン」\n",
+    );
+    expect(withoutPurchase.code).toBe(0);
+    expect((await add("--paid-from", "bank", "--yes")).code).toBe(0);
+  });
+
+  it("records the sale of an asset from an earlier year, takes it back, and deletes it only with --yes", async () => {
+    const { run } = workspace();
+    const id = await startedPeriod(run);
+    await run(
+      "fixed-assets",
+      "add",
+      id,
+      "--name",
+      "古いパソコン",
+      "--account",
+      "工具器具備品",
+      "--date",
+      "2025-01-01",
+      "--cost",
+      "240000",
+      "--life",
+      "4",
+      "--opening-book-value",
+      "180000",
+    );
+    const assetId = (await run("fixed-assets", "list", id)).stdout.split(
+      "  ",
+    )[0]!;
+
+    const noPlace = await run(
+      "fixed-assets",
+      "sell",
+      id,
+      assetId,
+      "--date",
+      "2026-06-30",
+      "--price",
+      "100000",
+    );
+    const sold = await run(
+      "fixed-assets",
+      "sell",
+      id,
+      assetId,
+      "--date",
+      "2026-06-30",
+      "--price",
+      "100000",
+      "--proceeds-to",
+      "bank",
+    );
+    const soldAgain = await run(
+      "fixed-assets",
+      "scrap",
+      id,
+      assetId,
+      "--date",
+      "2026-07-01",
+    );
+
+    expect(noPlace.stderr).toContain(
+      "--proceeds-to で代金の入った先 (bank / cash / owner / receivable) を指定してください",
+    );
+    expect(sold.stderr).toBe("");
+    expect(sold.stdout).toContain(
+      `売却を記録しました: ${assetId}  古いパソコン\n本締めで入る仕訳:\n`,
+    );
+    expect(sold.stdout).toContain(
+      "  2026-06-30  借 普通預金 100,000 / 貸 工具器具備品 100,000  古いパソコンの売却\n",
+    );
+    expect(soldAgain.stderr).toBe(
+      "エラー: 「古いパソコン」はもう売却済みです。記録を取り消すときは fixed-assets cancel-disposal を使ってください。\n",
+    );
+
+    const cancelled = await run("fixed-assets", "cancel-disposal", id, assetId);
+    const unconfirmed = await run("fixed-assets", "delete", id, assetId);
+
+    expect(cancelled.stdout).toBe(
+      `売却・廃棄を取り消しました (償却中): ${assetId}  古いパソコン\n`,
+    );
+    expect(unconfirmed.stderr).toBe(
+      "エラー: 「古いパソコン」は前の年からの資産です。売った・捨てたときは、消さずに fixed-assets sell か scrap で記録してください。消すときは --yes を付けてください。\n",
+    );
+    expect(
+      (await run("fixed-assets", "delete", id, assetId, "--yes")).stdout,
+    ).toBe(`消しました: ${assetId}  古いパソコン\n`);
+    expect((await run("fixed-assets", "list", id)).stdout).toBe(
+      "固定資産はまだありません\n",
+    );
+  });
+
+  it("refuses changes to fixed assets by the phase of the period, saying what to do", async () => {
+    const { run } = workspace();
+    await run("init");
+    const created = await run(
+      "periods",
+      "create",
+      "--name",
+      "2026年分",
+      "--start",
+      "2026-01-01",
+      "--end",
+      "2026-12-31",
+      "--json",
+    );
+    const id = (JSON.parse(created.stdout) as { id: string }).id;
+
+    const addedBeforeStart = await run(
+      "fixed-assets",
+      "add",
+      id,
+      ...LAPTOP_OPTIONS,
+      "--json",
+    );
+    const assetId = (JSON.parse(addedBeforeStart.stdout) as { id: string }).id;
+    const changedBeforeStart = await run(
+      "fixed-assets",
+      "update",
+      id,
+      assetId,
+      "--name",
+      "パソコン",
+    );
+    await run("periods", "start", id);
+    await run("opening", "set", id, "現金=100000", "元入金=100000");
+    await run("closing", "pre", id, "--yes");
+    const addedWhilePreClosed = await run(
+      "fixed-assets",
+      "add",
+      id,
+      ...LAPTOP_OPTIONS,
+    );
+    await run("closing", "final", id, "--yes");
+    const deletedAfterClosing = await run(
+      "fixed-assets",
+      "delete",
+      id,
+      assetId,
+      "--yes",
+    );
+
+    expect(addedBeforeStart.code).toBe(0);
+    expect(changedBeforeStart.stderr).toBe(
+      "エラー: 始める前の期間では、固定資産は足すことだけができます。直す・消す・売却や廃棄の記録は、periods start で始めてからにしてください。\n",
+    );
+    expect(addedWhilePreClosed.stderr).toBe(
+      "エラー: 仮締めした期間の固定資産は変えられません。直すときは closing cancel で仮締めを取り消してください。\n",
+    );
+    expect(deletedAfterClosing.stderr).toBe(
+      "エラー: 本締めした期間の固定資産は変えられません。\n",
+    );
+  });
+
+  it("refuses a business rate of a fixed asset that is not a percent, before it opens the book", async () => {
+    const { run } = workspace();
+    const id = await startedPeriod(run);
+
+    for (const rate of ["", "80%", "１００"]) {
+      const result = await run(
+        "fixed-assets",
+        "add",
+        id,
+        ...LAPTOP_OPTIONS,
+        "--business-rate",
+        rate,
+      );
+      expect(result.code).toBe(2);
+      expect(result.stderr).toMatch(
+        /^--business-rate は 0〜100 \(小数は 2 桁まで\) で指定してください\n/,
+      );
+    }
+  });
+
+  it("does not point an asset outside the ledger to sell or scrap, which it cannot record", async () => {
+    const { cwd, run } = workspace();
+    const id = await startedPeriod(run);
+    const book = await openBookFile(path.join(cwd, DEFAULT_CLI_FILE), null);
+    const land = await book.db.fixedAssets.create(
+      PORTABLE_BOOK_OWNER_USER_ID,
+      id,
+      {
+        name: "事務所の土地",
+        acquisitionDate: "2020-04-01",
+        acquisitionCost: 5_000_000,
+        acquisitionPaidFrom: null,
+        usefulLife: 2,
+        depreciationMethod: "straight_line",
+        depreciationRate: 0.5,
+        openingBookValue: 5_000_000,
+        businessRate: 1,
+        bookAccountId: "acct_land",
+      },
+    );
+    book.close();
+
+    const sold = await run(
+      "fixed-assets",
+      "sell",
+      id,
+      land.id,
+      "--date",
+      "2026-06-30",
+      "--price",
+      "6000000",
+      "--proceeds-to",
+      "bank",
+    );
+    const unconfirmed = await run("fixed-assets", "delete", id, land.id);
+
+    expect(sold.stderr).toContain(
+      "「土地」は減価償却しない科目なので、売却・廃棄の仕訳は自動で入らず",
+    );
+    expect(unconfirmed.stderr).toBe(
+      "エラー: 「事務所の土地」を消すと戻せません。消すときは --yes を付けてください。\n",
+    );
+  });
+
+  it("tells after pre-closing when the fixed assets bought in the period do not match the debits of their accounts, and keeps quiet when the ledger books the purchase", async () => {
+    const { run } = workspace();
+    const id = await startedPeriod(run);
+    await run("opening", "set", id, "現金=100000", "元入金=100000");
+    const added = await run(
+      "fixed-assets",
+      "add",
+      id,
+      ...LAPTOP_OPTIONS,
+      "--json",
+    );
+    const assetId = (JSON.parse(added.stdout) as { id: string }).id;
+
+    const preClosed = await run("closing", "pre", id, "--yes");
+
+    expect(preClosed.stderr).toBe("");
+    expect(preClosed.code).toBe(0);
+    expect(preClosed.stdout).toContain(
+      "fixed-assets で今期に買った資産 (工具器具備品) は 240,000 円、仕訳では 0 円です。購入の記録が不足していないか確認してください。\n",
+    );
+
+    await run("closing", "cancel", id);
+    await run("fixed-assets", "update", id, assetId, "--paid-from", "bank");
+
+    const quiet = await run("closing", "pre", id, "--yes");
+
+    expect(quiet.stderr).toBe("");
+    expect(quiet.code).toBe(0);
+    expect(quiet.stdout).not.toContain("固定資産の台帳");
   });
 
   it("rejects an unknown report kind", async () => {
@@ -1918,7 +2322,10 @@ describe("openkk cli", () => {
       carriedOver: true,
       fiscalPeriod: { openingBalancesCompleted: true },
     });
-    expect(missingSource.code).toBe(2);
+    expect(missingSource.code).toBe(1);
+    expect(missingSource.stderr).toBe(
+      "エラー: この帳簿に 2027年分 のすぐ前の期間 (2027-01-01 の前の日に終わる期間) がありません。別の帳簿ファイルから引き継ぐときは --from を付けてください。\n",
+    );
   });
 
   it("says a pre-closing in the middle of a period is usually done in February only for a period that ends with the year", async () => {
@@ -2040,6 +2447,7 @@ describe("openkk cli", () => {
       name: "カメラ",
       acquisitionDate: "2026-04-01",
       acquisitionCost: 180000,
+      acquisitionPaidFrom: null,
       usefulLife: 5,
       depreciationMethod: "straight_line",
       openingBookValue: null,
@@ -2118,10 +2526,177 @@ describe("openkk cli", () => {
       {
         name: "カメラ",
         acquisitionCost: 180000,
+        acquisitionPaidFrom: null,
         businessRate: 0.8,
         openingBookValue: 153000,
       },
     ]);
+  });
+
+  it("lists the reversal candidates by entry number when it makes the next period, and makes the chosen ones with --reversals", async () => {
+    const { run } = workspace();
+    const { id, accrualNumber } = await closedPeriodWithAccrual(run);
+
+    const unknown = await run(
+      "periods",
+      "next",
+      id,
+      "--reversals",
+      "no-such-number",
+    );
+    const listed = await run("periods", "next", id, "--out", "listed.openkk");
+    const chosen = await run(
+      "periods",
+      "next",
+      id,
+      "--reversals",
+      accrualNumber,
+    );
+    const nextPeriod = (
+      JSON.parse((await run("periods", "list", "--json")).stdout) as Array<{
+        name: string;
+        opening: { journals: Array<{ date: string; description: string }> };
+      }>
+    ).find((period) => period.name === "2027年分")!;
+
+    expect(unknown.stderr).toBe(
+      `エラー: 仕訳番号「no-such-number」は再振替の候補にありません。候補は ${accrualNumber} です。\n`,
+    );
+    expect(listed.stdout).toContain(
+      `再振替の候補の仕訳が 1 件あります。再振替を作るときは --reversals に仕訳番号をカンマ区切りで (全部なら all) 付けてください:\n  ${accrualNumber}  2026-12-31  借 通信費 5,000 / 貸 未払金 5,000  12月分の通信費\n`,
+    );
+    expect(chosen.stderr).toBe("");
+    expect(chosen.stdout).toContain("再振替を 1 件作りました\n");
+    expect(nextPeriod.opening.journals).toMatchObject([
+      { date: "2027-01-01", description: "再振替: 12月分の通信費" },
+    ]);
+  });
+
+  it("makes the chosen reversals in the new book of periods next --out", async () => {
+    const { run } = workspace();
+    const { id } = await closedPeriodWithAccrual(run);
+
+    const made = await run(
+      "periods",
+      "next",
+      id,
+      "--out",
+      "next.openkk",
+      "--reversals",
+      "all",
+    );
+    const periodsOfNextBook = async () =>
+      JSON.parse(
+        (await run("--file", "next.openkk", "periods", "list", "--json"))
+          .stdout,
+      ) as Array<{
+        id: string;
+        opening: { journals: Array<{ description: string }> };
+      }>;
+    const [nextPeriod] = await periodsOfNextBook();
+    const cleared = await run(
+      "--file",
+      "next.openkk",
+      "opening",
+      "carry",
+      nextPeriod!.id,
+      "--from",
+      DEFAULT_CLI_FILE,
+      "--items",
+      "reversals",
+      "--reversals",
+      "none",
+      "--yes",
+    );
+    const [clearedPeriod] = await periodsOfNextBook();
+
+    expect(made.stderr).toBe("");
+    expect(made.stdout).toContain("再振替を 1 件作りました\n");
+    expect(nextPeriod!.opening.journals).toMatchObject([
+      { description: "再振替: 12月分の通信費" },
+    ]);
+    expect(cleared.stderr).toBe("");
+    expect(cleared.stdout).toBe(
+      "引き継ぎました: 2026年分 → 2027年分 (再振替)\n再振替を消しました (1 件)\n",
+    );
+    expect(clearedPeriod!.opening.journals).toEqual([]);
+  });
+
+  it("carries only the reversals from the period just before in the same book, and replaces them only with --yes", async () => {
+    const { run } = workspace();
+    const { id } = await closedPeriodWithAccrual(run);
+    const next = (
+      JSON.parse((await run("periods", "next", id, "--json")).stdout) as {
+        fiscalPeriod: { id: string };
+      }
+    ).fiscalPeriod.id;
+
+    const noChoice = await run(
+      "opening",
+      "carry",
+      next,
+      "--items",
+      "reversals",
+    );
+    const noPeriodBefore = await run(
+      "opening",
+      "carry",
+      id,
+      "--items",
+      "reversals",
+      "--reversals",
+      "all",
+    );
+    const carried = await run(
+      "opening",
+      "carry",
+      next,
+      "--items",
+      "reversals",
+      "--reversals",
+      "all",
+    );
+    const unconfirmed = await run(
+      "opening",
+      "carry",
+      next,
+      "--items",
+      "reversals",
+      "--reversals",
+      "none",
+    );
+    const cleared = await run(
+      "opening",
+      "carry",
+      next,
+      "--items",
+      "reversals",
+      "--reversals",
+      "none",
+      "--yes",
+    );
+    const shown = JSON.parse(
+      (await run("periods", "show", next, "--json")).stdout,
+    ) as { opening: { journals: unknown[] } };
+
+    expect(noChoice.code).toBe(2);
+    expect(noChoice.stderr).toContain(
+      "--items に reversals を入れるときは、--reversals で仕訳番号を指定してください (全部なら all、消すなら none)",
+    );
+    expect(noPeriodBefore.stderr).toBe(
+      "エラー: この帳簿に 2026年分 のすぐ前の期間 (2026-01-01 の前の日に終わる期間) がありません。別の帳簿ファイルから引き継ぐときは --from を付けてください。\n",
+    );
+    expect(carried.stderr).toBe("");
+    expect(carried.stdout).toBe(
+      "引き継ぎました: 2026年分 → 2027年分 (再振替)\n再振替を 1 件作りました\n",
+    );
+    expect(unconfirmed.stderr).toBe(
+      "エラー: 引き継ぐと今の再振替 1 件を消して、引き継ぎ元の内容に入れ替えます。入れ替えるときは --yes を付けてください。\n",
+    );
+    expect(cleared.stdout).toBe(
+      "引き継ぎました: 2026年分 → 2027年分 (再振替)\n再振替を消しました (1 件)\n",
+    );
+    expect(shown.opening.journals).toEqual([]);
   });
 
   it("carries fixed assets by default only when none would be replaced, and replaces the ones that are there only when told to and confirmed", async () => {
@@ -2151,6 +2726,7 @@ describe("openkk cli", () => {
       name: "2027年に買ったPC",
       acquisitionDate: "2027-02-01",
       acquisitionCost: 200000,
+      acquisitionPaidFrom: null,
       usefulLife: 4,
       depreciationMethod: "straight_line",
       openingBookValue: null,
@@ -2161,6 +2737,7 @@ describe("openkk cli", () => {
       name: "前の年に買って手で入れた机",
       acquisitionDate: "2026-06-01",
       acquisitionCost: 150000,
+      acquisitionPaidFrom: null,
       usefulLife: 8,
       depreciationMethod: "straight_line",
       openingBookValue: 139_063,
@@ -2200,6 +2777,7 @@ describe("openkk cli", () => {
     const again = await carry();
     const confirmedDefault = await carry("--yes");
     const afterConfirmedDefault = await fixedAssetNames();
+    const withReversals = await carry("--reversals", "all", "--yes");
     const explicit = await carry("--items", "bs,fixed-assets");
     const afterExplicit = await fixedAssetNames();
     const confirmedExplicit = await carry(
@@ -2229,6 +2807,9 @@ describe("openkk cli", () => {
     expect(again.stderr).not.toContain("固定資産");
     expect(confirmedDefault.code).toBe(0);
     expect(afterConfirmedDefault).toEqual(BOTH_ASSETS);
+    expect(withReversals.stdout).toContain(
+      "入れ替えるときは --items bs,reversals,fixed-assets --reversals all を付けてください。",
+    );
     expect(explicit.code).toBe(1);
     expect(explicit.stderr).toMatch(
       /^エラー: [^\n]*固定資産 1 件[^\n]*--yes[^\n]*\n$/,
@@ -2261,7 +2842,9 @@ describe("openkk cli", () => {
 
     expect(empty.code).toBe(0);
     expect(empty.stdout).toBe("期首のBSを空で保存しました\n");
-    expect(shownEmpty.stdout).toBe("期首のBSは空で保存されています\n");
+    expect(shownEmpty.stdout).toMatch(
+      /^期首のBSは空で保存されています\n入れられる行/,
+    );
     expect(completed.openingBalancesCompleted).toBe(true);
     expect(filled.code).toBe(0);
     expect(emptyAgain.code).toBe(1);
@@ -2600,7 +3183,30 @@ describe("openkk cli", () => {
       "2026年分 はまだ本締めと書類の受け取りを終えていないので、引き継いでいません。",
     );
     expect(fs.existsSync(path.join(cwd, "2027.openkk"))).toBe(true);
-    expect(opening.stdout).toBe("期首のBSはまだ入力されていません\n");
+    expect(opening.stdout).toMatch(/^期首のBSはまだ入力されていません\n/);
+  });
+
+  it("names the rows an empty opening takes, so that opening set can be written from them", async () => {
+    const { run } = workspace();
+    const id = await startedPeriod(run);
+
+    const empty = await run("opening", "show", id);
+    await run(
+      "opening",
+      "set",
+      id,
+      "現金=100000",
+      "その他の預金=500000",
+      "元入金=600000",
+    );
+    const saved = await run("opening", "show", id);
+
+    expect(empty.stdout).toMatch(
+      /^期首のBSはまだ入力されていません\n入れられる行 \(opening set <期間id> 行=金額 \.\.\.\):\n  資産: 現金・[^\n]*その他の預金・[^\n]*\n  負債・純資産: [^\n]*元入金[^\n]*\n$/,
+    );
+    expect(saved.stdout).toBe(
+      "資産  現金  100,000\n資産  その他の預金  500,000\n負債・純資産  元入金  600,000\n",
+    );
   });
 
   it("refuses to move a period not started onto the dates of another", async () => {
@@ -2724,7 +3330,7 @@ describe("openkk cli", () => {
     const id = await startedPeriod(run);
     const internalFailure = {
       messageForDeveloper:
-        "fiscalPeriodsGetAll returned HTTP 500 without OpenkkApiErrorDto",
+        "fiscalPeriodsGetAll returned HTTP 500 without OpenkkApiErrorResponse",
       messageForUser: "サーバー処理でエラーが発生しました",
       originalMessage: "null",
       statusCode: 500,
@@ -3049,5 +3655,44 @@ describe("openkk cli", () => {
     expect((await run("entries")).code).toBe(2);
     expect((await run("--bogus")).code).toBe(2);
     expect((await run("--help")).stdout).toContain("使い方");
+  });
+
+  it("shows the commands and the flow of a year in the help, and the usage of one command with help <command>", async () => {
+    const { run } = workspace();
+
+    const overview = await run("--help");
+    const ofFixedAssets = await run("help", "fixed-assets");
+    const throughOption = await run("fixed-assets", "--help");
+    const unknown = await run("help", "ledger");
+    const misused = await run("closing", "pre");
+
+    expect(overview.stdout).toMatch(/^オープン会計 CLI\n/);
+    expect(overview.stdout).toContain(
+      "  fixed-assets   固定資産 (登録・購入の仕訳・売却・廃棄)\n",
+    );
+    expect(overview.stdout).toContain("1 年の流れ");
+    expect(overview.stdout).toContain(
+      "コマンドごとの使い方は openkk help <コマンド> で出ます (例: openkk help entries)。",
+    );
+    expect(overview.stdout).not.toContain("fixed-assets sell");
+    expect(ofFixedAssets.stdout).toContain(
+      "openkk fixed-assets: 固定資産 (登録・購入の仕訳・売却・廃棄)\n",
+    );
+    expect(ofFixedAssets.stdout).toContain(
+      "  fixed-assets sell <期間id> <資産id>",
+    );
+    expect(ofFixedAssets.stdout).toContain("固定資産を登録する。");
+    expect(ofFixedAssets.stdout).not.toContain("台帳");
+    expect(ofFixedAssets.stdout).not.toContain("periods create");
+    expect(throughOption.stdout).toBe(ofFixedAssets.stdout);
+    expect(unknown.code).toBe(2);
+    expect(unknown.stderr).toMatch(
+      /^ledger というコマンドはありません\n\nオープン会計 CLI\n\n使い方:/,
+    );
+    expect(misused.code).toBe(2);
+    expect(misused.stderr).toContain(
+      "会計期間の ID を指定してください\n\nオープン会計 CLI\n\nopenkk closing: 仮締め・本締め\n",
+    );
+    expect(misused.stderr).not.toContain("entries add");
   });
 });

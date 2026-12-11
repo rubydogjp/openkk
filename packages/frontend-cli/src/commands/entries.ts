@@ -254,7 +254,7 @@ function buildSinglePairInput(
   };
 }
 
-function parseBusinessRatePercent(input: string | null): number {
+export function parseBusinessRatePercent(input: string | null): number {
   if (input == null) return 1;
   if (!BUSINESS_RATE_PATTERN.test(input)) {
     throw new CliUsageError(
