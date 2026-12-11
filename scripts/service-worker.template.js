@@ -155,11 +155,13 @@ async function forgetClosedPages(builds) {
   for (const clientId of [...builds.keys()]) {
     if (!openPageIds.has(clientId)) builds.delete(clientId);
   }
+  return openPageIds;
 }
 
 async function buildsStillInUse() {
   const builds = await readPageBuilds();
-  await forgetClosedPages(builds);
+  const openPageIds = await forgetClosedPages(builds);
+  if ([...openPageIds].some((clientId) => !builds.has(clientId))) return null;
   const workers = [
     self.registration.installing,
     self.registration.waiting,
