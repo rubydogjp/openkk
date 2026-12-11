@@ -1,0 +1,28 @@
+{
+  "name": "@rubydogjp/openkk-remote-backend-adapter",
+  "version": "26.4.2",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@rubydogjp/openkk-driver": "^26.4.2"
+  },
+  "devDependencies": {
+    "@rubydogjp/openkk-backend-api": "^26.4.2",
+    "@rubydogjp/openkk-db-shared": "^26.4.2",
+    "@rubydogjp/openkk-embedded-backend-adapter": "^26.4.2",
+    "typescript": "^6.0.3"
+  },
+  "description": "オープン会計 OpenkkBackendPort implementation that calls a backend in another process over the HTTP endpoints of the contract. Inject the transport that sends the requests."
+}

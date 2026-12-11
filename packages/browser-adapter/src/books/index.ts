@@ -1,7 +1,7 @@
 export {
   bootOnce,
   openInAppBooksInOrder,
-  type InAppBooksBootSettings,
+  type InAppBooksBootConfig,
   type OpenedInAppBooks,
 } from "./in-app-books-boot.js";
 export { inAppBookStore, newInAppBookName } from "./in-app-book-store.js";

@@ -1,8 +1,9 @@
 import {
-  isOpenkkApiErrorDto,
+  createOpenkkBackendPortOverEndpoints,
+  isOpenkkApiErrorResponse,
   OPENKK_HTTP_ENDPOINTS,
   resolveOpenkkHttpResponse,
-  type OpenkkApiErrorDto,
+  type OpenkkApiErrorResponse,
   type OpenkkBackendPort,
   type OpenkkHttpEndpointKey,
   type OpenkkHttpEndpointSpecs,
@@ -13,9 +14,6 @@ import type { OpenkkBackendApi } from "@rubydogjp/openkk-backend-api";
 type EndpointRequest<Key extends OpenkkHttpEndpointKey> =
   OpenkkHttpEndpointSpecs[Key]["request"];
 
-type EndpointResponse<Key extends OpenkkHttpEndpointKey> =
-  OpenkkHttpEndpointSpecs[Key]["response"];
-
 export type OpenkkUnexpectedFailureReporter = (
   error: unknown,
   endpointKey: OpenkkHttpEndpointKey,
@@ -25,168 +23,15 @@ export function createOpenkkEmbeddedBackendAdapter(
   backendApi: OpenkkBackendApi,
   reportUnexpectedFailure: OpenkkUnexpectedFailureReporter,
 ): OpenkkBackendPort {
-  const request = async <Key extends OpenkkHttpEndpointKey>(
-    key: Key,
-    body: EndpointRequest<Key>,
-  ): Promise<EndpointResponse<Key>> => {
-    const response = await dispatchEmbeddedHttp(
+  return createOpenkkBackendPortOverEndpoints(async (key, request) => {
+    const response = await respondToOpenkkEndpoint(
       backendApi,
       key,
-      jsonRoundTrip(body),
+      jsonRoundTrip(request),
       reportUnexpectedFailure,
     );
     return resolveOpenkkHttpResponse(key, jsonRoundTrip(response));
-  };
-
-  return {
-    auth: {
-      startSession: async (redirectUrl) =>
-        request("authStartSession", { redirectUrl }),
-      completeSession: async (state, code) =>
-        request("authCompleteSession", { state, code }),
-      redeemCompletionCode: async (completionCode) =>
-        request("authRedeemCompletionCode", { completionCode }),
-      signOut: async () => {
-        await request("authSignOut", {});
-      },
-    },
-    preClosings: {
-      run: async (fiscalPeriodId) => {
-        const response = await request("preClosingRun", { fiscalPeriodId });
-        return response.fiscalPeriod;
-      },
-      cancel: async (fiscalPeriodId) => {
-        const response = await request("preClosingCancel", { fiscalPeriodId });
-        return response.fiscalPeriod;
-      },
-    },
-    closings: {
-      run: async (fiscalPeriodId, entries) => {
-        const response = await request("closingRun", {
-          fiscalPeriodId,
-          entries,
-        });
-        return response.fiscalPeriod;
-      },
-    },
-    entries: {
-      getAll: async (fiscalPeriodId) => {
-        const response = await request("entriesGetAll", { fiscalPeriodId });
-        return response.entries;
-      },
-      create: async (fiscalPeriodId, input) => {
-        const response = await request("entryCreate", {
-          fiscalPeriodId,
-          input,
-        });
-        return response.entry;
-      },
-      update: async (fiscalPeriodId, id, input) => {
-        const response = await request("entryUpdate", {
-          fiscalPeriodId,
-          id,
-          input,
-        });
-        return response.entry;
-      },
-      remove: async (fiscalPeriodId, id) => {
-        await request("entryRemove", { fiscalPeriodId, id });
-      },
-      importMany: async (fiscalPeriodId, entries) =>
-        request("entryImportMany", { fiscalPeriodId, entries }),
-      applyChanges: async (fiscalPeriodId, changes) => {
-        await request("entryApplyChanges", { fiscalPeriodId, changes });
-      },
-    },
-    fiscalPeriods: {
-      getAll: async () => {
-        const response = await request("fiscalPeriodsGetAll", {});
-        return response.fiscalPeriods;
-      },
-      create: async (input) => {
-        const response = await request("fiscalPeriodCreate", { input });
-        return response.fiscalPeriod;
-      },
-      createNext: async (input) => {
-        const response = await request("fiscalPeriodNextCreate", { input });
-        return response.fiscalPeriod;
-      },
-      applyCarryover: async (id, input) => {
-        const response = await request("fiscalPeriodCarryoverApply", {
-          id,
-          input,
-        });
-        return response.fiscalPeriod;
-      },
-      applyCarryoverFromArchive: async (id, input) => {
-        const response = await request(
-          "fiscalPeriodCarryoverFromArchiveApply",
-          { id, input },
-        );
-        return response.fiscalPeriod;
-      },
-      importArchived: async (input) => {
-        const response = await request("fiscalPeriodImportArchived", { input });
-        return response.fiscalPeriod;
-      },
-      patch: async (id, input) => {
-        const response = await request("fiscalPeriodPatch", { id, input });
-        return response.fiscalPeriod;
-      },
-      start: async (id) => {
-        const response = await request("fiscalPeriodStart", { id });
-        return response.fiscalPeriod;
-      },
-      remove: async (id) => {
-        await request("fiscalPeriodRemove", { id });
-      },
-    },
-    fixedAssets: {
-      getAll: async (fiscalPeriodId) => {
-        const response = await request("fixedAssetsGetAll", { fiscalPeriodId });
-        return response.fixedAssets;
-      },
-      create: async (fiscalPeriodId, input) => {
-        const response = await request("fixedAssetCreate", {
-          fiscalPeriodId,
-          input,
-        });
-        return response.fixedAsset;
-      },
-      patch: async (fiscalPeriodId, id, input) => {
-        const response = await request("fixedAssetPatch", {
-          fiscalPeriodId,
-          id,
-          input,
-        });
-        return response.fixedAsset;
-      },
-      remove: async (fiscalPeriodId, id) => {
-        await request("fixedAssetRemove", { fiscalPeriodId, id });
-      },
-    },
-    masterData: {
-      getBookAccounts: async () => {
-        const response = await request("masterBookAccounts", {});
-        return response.bookAccounts;
-      },
-      getTaxCategories: async () => {
-        const response = await request("masterTaxCategories", {});
-        return response.taxCategories;
-      },
-      getBusinessCategories: async () => {
-        const response = await request("masterBusinessCategories", {});
-        return response.businessCategories;
-      },
-      getMasterSets: async () => {
-        const response = await request("masterSets", {});
-        return response.masterSets;
-      },
-    },
-    maintenance: {
-      get: async () => request("maintenanceGet", {}),
-    },
-  };
+  });
 }
 
 const EMBEDDED_MAINTENANCE_STATUS = {
@@ -196,16 +41,18 @@ const EMBEDDED_MAINTENANCE_STATUS = {
   updatedAt: null,
 } as const;
 
-async function dispatchEmbeddedHttp(
+export async function respondToOpenkkEndpoint<
+  Key extends OpenkkHttpEndpointKey,
+>(
   backendApi: OpenkkBackendApi,
-  key: OpenkkHttpEndpointKey,
-  body: unknown,
+  key: Key,
+  request: EndpointRequest<Key>,
   reportUnexpectedFailure: OpenkkUnexpectedFailureReporter,
 ): Promise<OpenkkHttpResponse> {
   try {
     return {
       status: OPENKK_HTTP_ENDPOINTS[key].successStatus,
-      body: await embeddedResponseBody(backendApi, key, body),
+      body: await embeddedResponseBody(backendApi, key, request),
     };
   } catch (error) {
     return backendErrorToEmbeddedHttpResponse(
@@ -433,7 +280,7 @@ function backendErrorToEmbeddedHttpResponse(
   error: unknown,
   reportUnexpectedFailure: OpenkkUnexpectedFailureReporter,
 ): OpenkkHttpResponse {
-  if (isOpenkkApiErrorDto(error)) {
+  if (isOpenkkApiErrorResponse(error)) {
     const status = isHttpErrorStatus(error.statusCode) ? error.statusCode : 500;
     return {
       status,
@@ -443,7 +290,7 @@ function backendErrorToEmbeddedHttpResponse(
         originalMessage: error.originalMessage,
         statusCode: status,
         code: error.code,
-      } satisfies OpenkkApiErrorDto,
+      } satisfies OpenkkApiErrorResponse,
     };
   }
   reportUnexpectedFailure(error, key);
@@ -455,7 +302,7 @@ function backendErrorToEmbeddedHttpResponse(
       originalMessage: null,
       statusCode: 500,
       code: null,
-    } satisfies OpenkkApiErrorDto,
+    } satisfies OpenkkApiErrorResponse,
   };
 }
 
