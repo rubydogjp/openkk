@@ -41,8 +41,10 @@ import {
 import {
   chooseReversals,
   loadReversalCandidates,
+  openingCarryCommand,
   tellReversalCandidates,
   ALL_REVERSALS,
+  CARRY_ITEM_REVERSALS,
   NO_REVERSALS,
   parseReversalsOption,
   shellWord,
@@ -56,7 +58,6 @@ const AMOUNT_ARGUMENT = new RegExp(
   `^[${NEGATIVE_AMOUNT_SIGNS}]?(?:[1-9]\\d*|[1-9]\\d{0,2}(?:,\\d{3})+)$`,
 );
 export const CARRY_ITEM_BALANCES = "bs";
-const CARRY_ITEM_REVERSALS = "reversals";
 const CARRY_ITEM_FIXED_ASSETS = "fixed-assets";
 const CARRY_ITEMS = new Set([
   CARRY_ITEM_BALANCES,
@@ -249,6 +250,16 @@ export async function runOpeningCommand(
           candidates,
           chosen,
           target.opening.journals.length,
+          openingCarryCommand(
+            context,
+            { bookPath: context.bookPath, periodId: target.id },
+            options.from == null
+              ? null
+              : {
+                  bookPath: context.files.resolve(options.from),
+                  periodId: source.id,
+                },
+          ),
         );
         if (leftFixedAssetsInPlace) {
           output.line(

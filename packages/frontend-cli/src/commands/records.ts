@@ -12,11 +12,13 @@ import {
 } from "@rubydogjp/openkk-driver";
 
 import { CliUsageError, cliRefusal, type CliOutput } from "../cli-output.js";
+import type { CliCommandContext } from "../command-context.js";
 
 const PLAIN_SHELL_WORD = /^[A-Za-z0-9_,.:@%+=/-]+$/;
 
 export const ALL_REVERSALS = "all";
 export const NO_REVERSALS = "none";
+export const CARRY_ITEM_REVERSALS = "reversals";
 
 export function requireAccountByExactName<
   T extends Parameters<typeof buildBookAccountLabels>[0][number],
@@ -50,6 +52,27 @@ export function shellWord(value: string): string {
   return PLAIN_SHELL_WORD.test(value)
     ? value
     : `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+export function openingCarryCommand(
+  context: CliCommandContext,
+  target: { bookPath: string; periodId: string },
+  source: { bookPath: string; periodId: string } | null,
+): string {
+  return [
+    "openkk",
+    "--file",
+    target.bookPath,
+    ...(context.userOption == null ? [] : ["--user", context.userOption]),
+    "opening",
+    "carry",
+    target.periodId,
+    ...(source == null
+      ? []
+      : ["--from", source.bookPath, "--from-period", source.periodId]),
+  ]
+    .map(shellWord)
+    .join(" ");
 }
 
 export function parseReversalsOption(input: string): string[] | null {
@@ -91,6 +114,7 @@ export function tellReversalCandidates(
   candidates: ReadonlyArray<EntryRecord>,
   chosen: ReadonlyArray<string> | null,
   replacedReversalCount: number,
+  carryCommand: string,
 ): void {
   if (chosen != null) {
     output.line(
@@ -103,12 +127,14 @@ export function tellReversalCandidates(
     return;
   }
   if (candidates.length === 0) return;
-  output.line(
-    `再振替の候補の仕訳が ${candidates.length} 件あります。再振替を作るときは --reversals に仕訳番号をカンマ区切りで (全部なら ${ALL_REVERSALS}) 付けてください:`,
-  );
+  output.line(`再振替の候補の仕訳が ${candidates.length} 件あります:`);
   for (const candidate of candidates) {
     output.line(`  ${formatReversalCandidate(candidate)}`);
   }
+  output.line(
+    `再振替を作るときは、次のコマンドの最後に仕訳番号をカンマ区切りで (全部なら ${ALL_REVERSALS}) 付けて実行してください:`,
+  );
+  output.line(`  ${carryCommand} --items ${CARRY_ITEM_REVERSALS} --reversals`);
 }
 
 function formatReversalCandidate(entry: EntryRecord): string {
