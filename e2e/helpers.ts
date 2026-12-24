@@ -146,7 +146,11 @@ export async function createFiscalPeriod(page: Page, name: string) {
   await expect(page.getByRole("heading", { name: "新しい期間" })).toBeVisible();
   await page.getByPlaceholder("例: 2026年分").fill(name);
   await clickButton(page, "作成する");
-  await expect(page).toHaveURL(/\/steps/);
+  await waitUntilMovedToAStepPage(page);
+}
+
+async function waitUntilMovedToAStepPage(page: Page) {
+  await expect(page).toHaveURL(/\/steps\/[a-z-]+\/?(?:[?#].*)?$/);
 }
 
 export async function advanceToJournalizing(page: Page) {
