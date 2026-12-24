@@ -30,6 +30,7 @@ Node.js 24 以上が必要です (コマンドとテストで `node:sqlite` を�
 
 ```bash
 npm install
+npx playwright install --with-deps chromium webkit firefox   # E2E 用のブラウザ (初回だけ)
 npm run format       # Prettier で整形
 npm run check        # 書式・パッケージのビルド・型・単体テスト
 npm run check:full   # check に加えて生成物の検査・3 アプリのビルド・E2E
