@@ -1,5 +1,7 @@
 import type { PlatformFiles } from "@rubydogjp/openkk-driver";
 
+const TIME_TO_START_DOWNLOADING_MS = 60_000;
+
 export const browserFiles: Pick<PlatformFiles, "save"> = {
   save(bytes, filename, mimeType) {
     const copy = new Uint8Array(bytes);
@@ -13,11 +15,10 @@ export const browserFiles: Pick<PlatformFiles, "save"> = {
       anchor.click();
     } finally {
       anchor.remove();
-      revokeObjectUrlAfterCurrentTask(url);
+      window.setTimeout(
+        () => URL.revokeObjectURL(url),
+        TIME_TO_START_DOWNLOADING_MS,
+      );
     }
   },
 };
-
-function revokeObjectUrlAfterCurrentTask(url: string): void {
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
-}
