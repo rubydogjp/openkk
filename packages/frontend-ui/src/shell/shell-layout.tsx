@@ -45,6 +45,7 @@ import { ShellAccountMenu } from "./shell-account-menu.js";
 import { ShellFiscalPeriodMenu } from "./shell-fiscal-period-menu.js";
 import { ShellNav } from "./shell-nav.js";
 import { CloseIcon } from "../shared/icons.js";
+import { PageFailureBoundary } from "./page-failure-boundary.js";
 import { ShellNotices } from "./shell-notices.js";
 import { SHELL_PALETTE } from "./shell-palette.js";
 import {
@@ -138,15 +139,17 @@ function ShellScreen(props: { children: ReactNode }) {
         contentMode === "normal" && showsEntriesSheet(pathname, searchParams)
       }
     >
-      {contentMode === "sign-in" ? (
-        <SignInContent />
-      ) : contentMode === "fiscal-periods" ? (
-        <FiscalPeriodsContent />
-      ) : contentMode === "legacy-purged" && currentFiscalPeriod != null ? (
-        <LegacyPurgedFiscalPeriodScreen fiscalPeriod={currentFiscalPeriod} />
-      ) : (
-        props.children
-      )}
+      <PageFailureBoundary address={`${pathname}?${searchParams.toString()}`}>
+        {contentMode === "sign-in" ? (
+          <SignInContent />
+        ) : contentMode === "fiscal-periods" ? (
+          <FiscalPeriodsContent />
+        ) : contentMode === "legacy-purged" && currentFiscalPeriod != null ? (
+          <LegacyPurgedFiscalPeriodScreen fiscalPeriod={currentFiscalPeriod} />
+        ) : (
+          props.children
+        )}
+      </PageFailureBoundary>
     </ShellChrome>
   );
 }

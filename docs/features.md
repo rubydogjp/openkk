@@ -211,6 +211,8 @@
 
 同時に表示するのは 3 件まで。画面からは `useOpenkkNotices().show()` (結果) か `useOpenkkStandingNotice()` (状態に合わせて表示) を使う。CSV の上書きの確認と取り込めない行の一覧はダイアログで、入力欄のそばのエラーは通知に含めない。
 
+画面を表示する処理が失敗したときは、その画面の代わりに「この画面を表示できませんでした」と出す (`PageFailureBoundary`)。メニューとバックアップはそのまま使える。
+
 ## 認証
 
 `OpenkkUser = EmbeddedUser | CustomUser` を `OpenkkConfig.authMode` で切り替える。詳細は [`authentication.md`](./authentication.md)。
