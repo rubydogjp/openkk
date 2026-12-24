@@ -426,12 +426,10 @@ export function NextFiscalPeriodBody({
               hint="引き継いだ期首のBSなどは、次の期間の仮締めまでいつでも編集・引き継ぎ直しができます。"
             />
           )}
-        </StepMetaCard>
-        {canEnterPage && createdNext == null ? (
-          <StepMetaCard>
+          {canEnterPage && createdNext == null ? (
             <StepFormRow
               label="再振替する仕訳"
-              divider={false}
+              divider
               control={
                 <div>
                   {reversalCandidates.map((entry) => (
@@ -467,8 +465,8 @@ export function NextFiscalPeriodBody({
               }
               hint="期末に残る未払・前払など、翌期首に戻す仕訳を選んでください。支払済み・精算済みの仕訳は選択しません。"
             />
-          </StepMetaCard>
-        ) : null}
+          ) : null}
+        </StepMetaCard>
         {canEnterPage ? (
           <>
             <div
