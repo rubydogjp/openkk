@@ -89,6 +89,30 @@ describe("suggestNewFiscalPeriodDates", () => {
       ]),
     ).toEqual({ startDate: "2027-04-01", endDate: "2028-03-31" });
   });
+
+  it("suggests the year before until March 15, while no period covers it", () => {
+    const year2026 = { startDate: "2026-01-01", endDate: "2026-12-31" };
+    const year2027 = { startDate: "2027-01-01", endDate: "2027-12-31" };
+    const LAST_FILING_DAY = new Date(2027, 2, 15);
+
+    expect(suggestNewFiscalPeriodDates(new Date(2027, 0, 1), [])).toEqual(
+      year2026,
+    );
+    expect(suggestNewFiscalPeriodDates(LAST_FILING_DAY, [])).toEqual(year2026);
+    expect(suggestNewFiscalPeriodDates(new Date(2027, 2, 16), [])).toEqual(
+      year2027,
+    );
+    expect(
+      suggestNewFiscalPeriodDates(LAST_FILING_DAY, [
+        period("fp-2027", year2027.startDate, year2027.endDate),
+      ]),
+    ).toEqual(year2026);
+    expect(
+      suggestNewFiscalPeriodDates(LAST_FILING_DAY, [
+        period("fp-2026", year2026.startDate, year2026.endDate),
+      ]),
+    ).toEqual(year2027);
+  });
 });
 
 describe("findCreatedNextFiscalPeriod", () => {

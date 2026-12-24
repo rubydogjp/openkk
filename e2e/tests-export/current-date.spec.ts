@@ -16,17 +16,17 @@ test.use({ timezoneId: "Asia/Tokyo" });
 test("updates the current date across midnight without reloading", async ({
   page,
 }) => {
-  await page.clock.install({ time: new Date("2026-12-31T23:59:50+09:00") });
+  await page.clock.install({ time: new Date("2026-03-15T23:59:50+09:00") });
   await startApp(page);
   await gotoInApp(page, "/fiscal-periods");
   await page.getByRole("button", { name: "新規" }).click();
-  await expect(page.getByPlaceholder("例: 2026年分")).toHaveValue("2026年分");
+  await expect(page.getByPlaceholder("例: 2026年分")).toHaveValue("2025年分");
   await page.getByRole("button", { name: "キャンセル" }).click();
 
   await page.clock.fastForward(20_000);
 
   await page.getByRole("button", { name: "新規" }).click();
-  await expect(page.getByPlaceholder("例: 2026年分")).toHaveValue("2027年分");
+  await expect(page.getByPlaceholder("例: 2026年分")).toHaveValue("2026年分");
 });
 
 test("dates a new entry in the month shown, and today only while today's month is shown", async ({
