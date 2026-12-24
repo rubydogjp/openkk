@@ -10,12 +10,14 @@ import {
   reloadInApp,
   removeTempFiles,
   startApp,
+  TODAY_IN_2026,
   waitUntilBooksStored,
   waitUntilSettled,
   writeBookFile,
 } from "../helpers";
 
 test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: TODAY_IN_2026 });
   await startApp(page);
 });
 
