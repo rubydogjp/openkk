@@ -48,6 +48,22 @@ export function buildNextFiscalPeriodSuggestion(
   };
 }
 
+const LAST_DAY_TO_FILE_FOR_THE_YEAR_BEFORE = "03-15";
+
+function isFilingForTheYearBefore(today: Date): boolean {
+  return (
+    formatIsoLocalDate(today).slice(5) <= LAST_DAY_TO_FILE_FOR_THE_YEAR_BEFORE
+  );
+}
+
+function calendarYearDates(year: number): {
+  startDate: string;
+  endDate: string;
+} {
+  const digits = String(year).padStart(4, "0");
+  return { startDate: `${digits}-01-01`, endDate: `${digits}-12-31` };
+}
+
 export function suggestNewFiscalPeriodDates(
   today: Date,
   periods: ReadonlyArray<{
@@ -57,17 +73,20 @@ export function suggestNewFiscalPeriodDates(
     archiveStatus: FiscalPeriodArchiveStatus;
   }>,
 ): { startDate: string; endDate: string } {
-  const year = String(today.getFullYear()).padStart(4, "0");
-  const calendarYear = { startDate: `${year}-01-01`, endDate: `${year}-12-31` };
-  if (!hasActiveFiscalPeriodOverlap(calendarYear, periods, null)) {
-    return calendarYear;
-  }
+  const thisYear = calendarYearDates(today.getFullYear());
+  const yearsToBook = isFilingForTheYearBefore(today)
+    ? [calendarYearDates(today.getFullYear() - 1), thisYear]
+    : [thisYear];
+  const withoutAPeriod = yearsToBook.find(
+    (dates) => !hasActiveFiscalPeriodOverlap(dates, periods, null),
+  );
+  if (withoutAPeriod != null) return withoutAPeriod;
   const latestEndDate = periods
     .filter((period) => period.archiveStatus === "active")
     .map((period) => period.endDate)
     .sort()
     .at(-1);
-  if (latestEndDate == null) return calendarYear;
+  if (latestEndDate == null) return thisYear;
   const { startDate, endDate } = buildNextFiscalPeriodSuggestion(latestEndDate);
   return { startDate, endDate };
 }

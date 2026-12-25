@@ -505,7 +505,7 @@ function OpeningBsSaveNotice({
   onCancel: () => void;
 }) {
   return (
-    <StepCallout tone="info">
+    <StepCallout tone={isSaved && !isEditing ? "info" : "action"}>
       <div
         style={{
           display: "flex",

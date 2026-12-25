@@ -1,6 +1,6 @@
 import {
-  capFixedAssetPreviewDate,
   assertFixedAssetTermsFitThePeriod,
+  fixedAssetPreviewAsOf,
   mapFixedAsset,
   mapOpeningJournalToRecord,
   statusCodeOf,
@@ -103,7 +103,7 @@ export async function loadFiscalPeriodReportInput(
     knownAccounts,
     (account) => account.accountType,
   );
-  const previewAsOf = capFixedAssetPreviewDate(today, fiscalPeriod.endDate);
+  const previewAsOf = fixedAssetPreviewAsOf(fiscalPeriod, today);
   return {
     fiscalPeriod,
     entries,

@@ -142,16 +142,16 @@ openkk periods next <期間id>                          # 同じファイルに�
 openkk periods next <期間id> --out 2027.openkk        # 翌年は別のファイルにする
 ```
 
-年をまたぐ未払金や前払費用などの仕訳 (再振替の候補) があると、仕訳番号と一緒に表示します。再振替を作るときは `--reversals` に仕訳番号をカンマ区切りで (すべてなら `all`) 指定します。
-
-```bash
-openkk periods next <期間id> --reversals all
-```
-
-作成したあとに引き継ぎ直すときは `opening carry` を使います。`--items` で引き継ぐ項目 (`bs` 期首のBS・`reversals` 再振替・`fixed-assets` 固定資産) を選べます。別のファイルの期間から引き継ぐときは `--from` を使います。
+年をまたぐ未払金や前払費用などの仕訳 (再振替の候補) があると、仕訳番号と、再振替を作るコマンドを表示します。候補から選び、仕訳番号をカンマ区切りで (すべてなら `all`) 付けて実行します。`periods next` に `--reversals` を付ければ、期間の作成と同時に作れます。
 
 ```bash
 openkk opening carry <翌年の期間id> --items reversals --reversals <仕訳番号>,<仕訳番号>
+```
+
+作成したあとに引き継ぎ直すときも `opening carry` を使います。`--items` で引き継ぐ項目 (`bs` 期首のBS・`reversals` 再振替・`fixed-assets` 固定資産) を選べます。別のファイルの期間から引き継ぐときは `--from` を使います。
+
+```bash
+openkk opening carry <翌年の期間id> --items bs,fixed-assets --yes
 openkk --file 2027.openkk opening carry <翌年の期間id> --from 2026.openkk
 ```
 

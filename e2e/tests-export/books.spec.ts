@@ -1353,7 +1353,8 @@ test("moves again a period the previous version changed after the move, and asks
 test("shows a period the previous version archived as an ordinary closed period that counts when dates overlap, so a new period starts after it", async ({
   page,
 }) => {
-  const thisYear = new Date().getFullYear();
+  await page.clock.install({ time: TODAY_IN_2026 });
+  const thisYear = TODAY_IN_2026.getFullYear();
   const legacyPath = await createPreviousVersionDatabase([
     {
       name: "圧縮保存した期間",

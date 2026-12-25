@@ -33,4 +33,17 @@ describe("createTodayState", () => {
     stop();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it("catches up soon after the computer slept over midnight, when timers stood still", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 10, 22, 0));
+    const today = createTodayState(createSystemClock());
+    const stop = today.start();
+
+    vi.setSystemTime(new Date(2026, 11, 11, 8, 0));
+    vi.advanceTimersByTime(10_000);
+
+    expect(today.getState().getDate()).toBe(11);
+    stop();
+  });
 });

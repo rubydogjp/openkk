@@ -155,7 +155,7 @@ openkk archive import <file.zip>
 
 ### 再振替
 
-- `periods next` と `opening carry` は、引き継ぎ元に再振替の候補 (画面の「次の期間へ」で選べる仕訳) があり `--reversals` がなければ、候補を仕訳番号 (CSV の「仕訳番号」の列と同じ) と一緒に 1 行ずつ表示する
+- `periods next` と `opening carry` は、引き継ぎ元に再振替の候補 (画面の「次の期間へ」で選べる仕訳) があり `--reversals` がなければ、候補を仕訳番号 (CSV の「仕訳番号」の列と同じ) と一緒に 1 行ずつ表示し、続けて再振替を作るコマンド (`opening carry … --items reversals --reversals`) を、仕訳番号を付ければそのまま動く形で表示する
 - `--reversals` に仕訳番号をカンマ区切りで (すべてなら `all`) 指定すると、その仕訳から再振替を作る。候補にない仕訳番号は、候補を表示して拒否する
 - `periods next` は `--reversals` がなければ再振替を作らない (画面と同じく、選ばなければ作らない)
 - `opening carry` は `--reversals` があるときだけ再振替を作り直し (`none` で削除。削除した件数を表示する)、ないときは既存の再振替を残す。`--items` に `reversals` を含めるときは `--reversals` が必要で、`--reversals` を付けて `--items` を書くなら `reversals` も含める

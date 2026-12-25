@@ -1,8 +1,7 @@
 import { formatIsoLocalDate, type OpenkkClock } from "../../domain/index.js";
 import { createWritableState, type ReadableState } from "./observable-state.js";
 
-const MINIMUM_DELAY_MS = 1_000;
-const DELAY_PAST_MIDNIGHT_MS = 50;
+const CHECK_INTERVAL_MS = 10_000;
 
 export type TodayState = ReadableState<Date> & {
   start(): () => void;
@@ -24,25 +23,8 @@ export function createTodayState(clock: OpenkkClock): TodayState {
       showToday();
       if (clock.kind === "fixed") return () => {};
 
-      let timer: ReturnType<typeof setTimeout>;
-      const scheduleNextDayUpdate = () => {
-        const current = clock.today();
-        const nextDate = new Date(
-          current.getFullYear(),
-          current.getMonth(),
-          current.getDate() + 1,
-        );
-        const delay = Math.max(
-          MINIMUM_DELAY_MS,
-          nextDate.getTime() - current.getTime() + DELAY_PAST_MIDNIGHT_MS,
-        );
-        timer = setTimeout(() => {
-          showToday();
-          scheduleNextDayUpdate();
-        }, delay);
-      };
-      scheduleNextDayUpdate();
-      return () => clearTimeout(timer);
+      const timer = setInterval(showToday, CHECK_INTERVAL_MS);
+      return () => clearInterval(timer);
     },
   };
 }

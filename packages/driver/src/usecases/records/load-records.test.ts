@@ -4,9 +4,15 @@ import { AppError } from "../../domain/index.js";
 import type { MasterSetApiRecord } from "../../ports/index.js";
 import {
   FAKE_ACCOUNTS,
+  FAKE_TODAY,
   fakeBackend,
+  fakeFiscalPeriod,
 } from "../../../test-support/fake-backend.js";
-import { journalMasterOfSet, loadMasterSets } from "./load-records.js";
+import {
+  journalMasterOfSet,
+  loadFiscalPeriodReportInput,
+  loadMasterSets,
+} from "./load-records.js";
 
 const [CASH, EQUIPMENT, SALES] = FAKE_ACCOUNTS;
 
@@ -126,5 +132,37 @@ describe("loadMasterSets", () => {
     fake.rejectNext("masterData.getMasterSets", failure);
 
     await expect(loadMasterSets(fake.backend)).rejects.toBe(failure);
+  });
+});
+
+describe("loadFiscalPeriodReportInput", () => {
+  it("gives the book value of a fixed asset as of today, and at the period end once the period is pre-closed or closed before it ends", async () => {
+    const fake = fakeBackend();
+    fake.fiscalPeriods.push(fakeFiscalPeriod({}));
+    await fake.backend.fixedAssets.create("fp-1", {
+      name: "カメラ",
+      acquisitionDate: "2026-01-01",
+      acquisitionCost: 120_000,
+      acquisitionPaidFrom: null,
+      usefulLife: 5,
+      depreciationMethod: "straight_line",
+      openingBookValue: null,
+      businessRate: 1,
+      bookAccountId: EQUIPMENT!.id,
+    });
+    const bookValueWhile = async (
+      phase: "journalizing" | "pre_closing" | "post_closing",
+    ) => {
+      const { assets } = await loadFiscalPeriodReportInput(
+        fake.backend,
+        fakeFiscalPeriod({ phase }),
+        FAKE_TODAY,
+      );
+      return assets[0]?.currentBookValue;
+    };
+
+    expect(await bookValueWhile("journalizing")).toBe(108_000);
+    expect(await bookValueWhile("pre_closing")).toBe(96_000);
+    expect(await bookValueWhile("post_closing")).toBe(96_000);
   });
 });
