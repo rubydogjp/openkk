@@ -77,7 +77,7 @@ test("built app: sends the address of the opening carryover page of 26.3.1 to th
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("built app: tells in Japanese that a page could not be drawn, and lets the user try again or leave", async ({
+test("built app: tells in Japanese that a page could not be drawn, and lets the user back up, try again or leave", async ({
   page,
 }) => {
   await startApp(page);
@@ -98,6 +98,11 @@ test("built app: tells in Japanese that a page could not be drawn, and lets the 
     has: page.getByRole("heading", { name: "この画面を表示できませんでした" }),
   });
   await expect(failure).toBeVisible();
+  await expect(
+    page
+      .getByRole("complementary")
+      .getByRole("button", { name: "バックアップ", exact: true }),
+  ).toBeVisible();
 
   await setDrawingFails(page, false);
   await failure.getByRole("button", { name: "もう一度表示する" }).click();

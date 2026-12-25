@@ -72,6 +72,7 @@ function ShellScreen(props: { children: ReactNode }) {
   const router = useRouter();
   const appState = useOpenkkAppState();
   const maintenance = useMaintenance();
+  const [pageFailureShown, setPageFailureShown] = useState(false);
   const session = appState.session;
   const currentFiscalPeriod = appState.currentFiscalPeriod;
   const contentMode = resolveShellContentMode({
@@ -136,10 +137,15 @@ function ShellScreen(props: { children: ReactNode }) {
       pathname={pathname}
       contentMode={contentMode}
       fillsScreen={
-        contentMode === "normal" && showsEntriesSheet(pathname, searchParams)
+        contentMode === "normal" &&
+        showsEntriesSheet(pathname, searchParams) &&
+        !pageFailureShown
       }
     >
-      <PageFailureBoundary address={`${pathname}?${searchParams.toString()}`}>
+      <PageFailureBoundary
+        address={`${pathname}?${searchParams.toString()}`}
+        onFailureShownChange={setPageFailureShown}
+      >
         {contentMode === "sign-in" ? (
           <SignInContent />
         ) : contentMode === "fiscal-periods" ? (
