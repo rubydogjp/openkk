@@ -1,5 +1,7 @@
-import { withClosingVirtualEntries } from "../entries/virtual-entries.js";
-import type { FiscalPeriodReportInput } from "../print/fiscal-period-reports.js";
+import {
+  entriesOfReport,
+  type FiscalPeriodReportInput,
+} from "../print/fiscal-period-reports.js";
 import { openingBalancesByRow } from "../print/fs-data.js";
 import {
   balanceSheetLayoutOf,
@@ -28,17 +30,7 @@ export function firstCashShortage(
         (opening.liabilities.get(CASH_ROW_LABEL) ?? 0),
     ],
   ]);
-  const entries = withClosingVirtualEntries({
-    fiscalPeriodId: fiscalPeriod.id,
-    masterSetId: fiscalPeriod.masterSetId,
-    phase: fiscalPeriod.phase,
-    periodStartDate: fiscalPeriod.startDate,
-    periodEndDate: fiscalPeriod.endDate,
-    entries: input.entries,
-    assets: input.assets,
-    carryovers: input.carryovers,
-  });
-  for (const entry of entries) {
+  for (const entry of entriesOfReport(input)) {
     for (const line of entry.lines) {
       if (
         line.accountType !== "asset" ||
