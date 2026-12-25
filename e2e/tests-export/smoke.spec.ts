@@ -1,10 +1,11 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 import {
   advanceToJournalizing,
   createFiscalPeriod,
   expectStep,
   gotoInApp,
+  openFromSideMenu,
   SERVICE_WORKER_INSTALL_TIMEOUT_MS,
   startApp,
   waitUntilBootPhase,
@@ -76,6 +77,46 @@ test("built app: sends the address of the opening carryover page of 26.3.1 to th
   await expect(page).toHaveURL(/\/$/);
 });
 
+test("built app: tells in Japanese that a page could not be drawn, and lets the user back up, try again or leave", async ({
+  page,
+}) => {
+  await startApp(page);
+  await createFiscalPeriod(page, "2026年分");
+  await advanceToJournalizing(page);
+  await openFromSideMenu(page, "仕訳");
+  await page.getByRole("button", { name: "最初の仕訳を作成" }).click();
+  const drawer = page.getByRole("dialog", { name: "仕訳の新規作成" });
+  await drawer.getByLabel("摘要").fill("表示できない画面の仕訳");
+  await drawer.getByLabel("借方金額").first().fill("1000");
+  await drawer.getByLabel("貸方金額").last().fill("1000");
+  await drawer.getByRole("button", { name: "作成", exact: true }).click();
+  await expect(drawer).toHaveCount(0);
+
+  await failToDrawAmountsOfTheSheet(page);
+  await page.getByRole("button", { name: "シート", exact: true }).click();
+  const failure = page.getByRole("alert").filter({
+    has: page.getByRole("heading", { name: "この画面を表示できませんでした" }),
+  });
+  await expect(failure).toBeVisible();
+  await expect(
+    page
+      .getByRole("complementary")
+      .getByRole("button", { name: "バックアップ", exact: true }),
+  ).toBeVisible();
+
+  await setDrawingFails(page, false);
+  await failure.getByRole("button", { name: "もう一度表示する" }).click();
+  await expect(page.getByRole("table", { name: "仕訳のシート" })).toBeVisible();
+  await expect(failure).toHaveCount(0);
+
+  await page.getByRole("button", { name: "月ごと", exact: true }).click();
+  await setDrawingFails(page, true);
+  await page.getByRole("button", { name: "シート", exact: true }).click();
+  await failure.getByRole("link", { name: "ホームへ" }).click();
+  await expectStep(page, "日々の仕訳");
+  await expect(failure).toHaveCount(0);
+});
+
 test("built app: serves the licence texts of the third-party works at /THIRD_PARTY_NOTICES.txt while the service worker runs", async ({
   page,
 }) => {
@@ -127,3 +168,25 @@ test("built app: a reload does not take the same tab for another one", async ({
     await waitUntilBootPhase(page, "ready");
   }
 });
+
+async function failToDrawAmountsOfTheSheet(page: Page) {
+  await page.evaluate(() => {
+    const formatNumber = Number.prototype.toLocaleString;
+    Number.prototype.toLocaleString = function (...options) {
+      if (document.documentElement.dataset.e2eDrawing === "fails") {
+        throw new Error("the page could not be drawn");
+      }
+      return formatNumber.apply(this, options);
+    };
+  });
+  await setDrawingFails(page, true);
+}
+
+async function setDrawingFails(page: Page, fails: boolean) {
+  await page.evaluate(
+    (value) => {
+      document.documentElement.dataset.e2eDrawing = value;
+    },
+    fails ? "fails" : "works",
+  );
+}
