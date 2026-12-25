@@ -103,6 +103,12 @@ const LAPTOP_OPTIONS = [
   "4",
 ];
 
+function shellWords(command: string): string[] {
+  return [...command.matchAll(/'((?:[^']|'\\'')*)'|(\S+)/g)].map(
+    (match) => match[1]?.replaceAll("'\\''", "'") ?? match[2]!,
+  );
+}
+
 async function closedPeriodWithAccrual(
   run: ReturnType<typeof workspace>["run"],
 ): Promise<{ id: string; accrualNumber: string }> {
@@ -493,11 +499,8 @@ describe("openkk cli", () => {
     await run("periods", "receive", id);
     const command = /openkk (--file .*)で引き継げます/.exec(note.stdout)?.[1];
     expect(command).toBeDefined();
-    const args = [...command!.matchAll(/'((?:[^']|'\\'')*)'|(\S+)/g)].map(
-      (match) => match[1]?.replaceAll("'\\''", "'") ?? match[2]!,
-    );
 
-    const carried = await run(...args);
+    const carried = await run(...shellWords(command!));
 
     expect(carried.code).toBe(0);
     expect(carried.stdout).toContain("引き継ぎました");
@@ -912,11 +915,8 @@ describe("openkk cli", () => {
     await asUser("periods", "receive", id);
     const command = /openkk (--file .*)で引き継げます/.exec(note.stdout)?.[1];
     expect(command).toContain("--user 'user b'");
-    const args = [...command!.matchAll(/'((?:[^']|'\\'')*)'|(\S+)/g)].map(
-      (match) => match[1]?.replaceAll("'\\''", "'") ?? match[2]!,
-    );
 
-    const carried = await run(...args);
+    const carried = await run(...shellWords(command!));
 
     expect(carried.code).toBe(0);
     expect(carried.stdout).toContain("引き継ぎました");
@@ -2563,13 +2563,54 @@ describe("openkk cli", () => {
       `エラー: 仕訳番号「no-such-number」は再振替の候補にありません。候補は ${accrualNumber} です。\n`,
     );
     expect(listed.stdout).toContain(
-      `再振替の候補の仕訳が 1 件あります。再振替を作るときは --reversals に仕訳番号をカンマ区切りで (全部なら all) 付けてください:\n  ${accrualNumber}  2026-12-31  借 通信費 5,000 / 貸 未払金 5,000  12月分の通信費\n`,
+      `再振替の候補の仕訳が 1 件あります:\n  ${accrualNumber}  2026-12-31  借 通信費 5,000 / 貸 未払金 5,000  12月分の通信費\n`,
     );
     expect(chosen.stderr).toBe("");
     expect(chosen.stdout).toContain("再振替を 1 件作りました\n");
     expect(nextPeriod.opening.journals).toMatchObject([
       { date: "2027-01-01", description: "再振替: 12月分の通信費" },
     ]);
+  });
+
+  it("gives a command that makes the reversals when the entry numbers are added to its end", async () => {
+    const { run } = workspace();
+    const { id, accrualNumber } = await closedPeriodWithAccrual(run);
+    const runShownCommand = (shown: { stdout: string }) => {
+      const command = /^ {2}openkk (.* --reversals)$/m.exec(shown.stdout)?.[1];
+      expect(command).toBeDefined();
+      return run(...shellWords(command!), accrualNumber);
+    };
+
+    const inSameBook = await run("periods", "next", id);
+    const carriedInSameBook = await runShownCommand(inSameBook);
+    const inNewBook = await run("periods", "next", id, "--out", "2027.openkk");
+    const carriedToNewBook = await runShownCommand(inNewBook);
+    const again = await run(
+      "--file",
+      "2027.openkk",
+      "opening",
+      "carry",
+      (
+        JSON.parse(
+          (await run("--file", "2027.openkk", "periods", "list", "--json"))
+            .stdout,
+        ) as Array<{ id: string }>
+      )[0]!.id,
+      "--from",
+      DEFAULT_CLI_FILE,
+      "--from-period",
+      id,
+      "--yes",
+    );
+    const replacedAgain = await runShownCommand(again);
+
+    for (const carried of [carriedInSameBook, carriedToNewBook]) {
+      expect(carried.stderr).toBe("");
+      expect(carried.stdout).toContain("再振替を 1 件作りました\n");
+    }
+    expect(replacedAgain.stderr).toBe(
+      "エラー: 引き継ぐと今の再振替 1 件を消して、引き継ぎ元の内容に入れ替えます。入れ替えるときは --yes を付けてください。\n",
+    );
   });
 
   it("makes the chosen reversals in the new book of periods next --out", async () => {

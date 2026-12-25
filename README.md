@@ -47,8 +47,8 @@ npm run dev:vscode:demo       # デモ版 (サンプルデータ。再読み込�
 手元でビルドしたコマンドを実行する (`npm run build:packages` のあと):
 
 ```bash
-npx openkk init
-npx openkk --help
+node packages/bundle-cli/dist/bin.js init
+node packages/bundle-cli/dist/bin.js --help
 ```
 
 E2E テスト:
