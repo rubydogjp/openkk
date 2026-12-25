@@ -85,6 +85,7 @@ describe("row labels", () => {
       screen.liabilityLabels.filter((label) => label.startsWith("任意負債")),
     ).toHaveLength(15);
     expect(screen.liabilityLabels.slice(lastBlankRow + 1)).toEqual([
+      "任意負債13",
       "任意負債14",
       "任意負債15",
       "事業主借",
@@ -97,28 +98,27 @@ describe("row labels", () => {
     expect(screen.savedWith({})).toHaveLength(stored.length);
   });
 
-  it("adds a row above 事業主貸 for the seventh asset that has no row, and lines the other side up to it", () => {
+  it("adds a row above 事業主貸 for the sixth asset that has no row, and lines the other side up to it", () => {
     const names = [
       "未収入金",
       "仮払金",
       "立替金",
       "開業費",
       "ソフトウエア",
-      "差入保証金",
       "長期前払費用",
     ];
     const screen = screenOf([
       ...names.map((name, index) => line(`a:${name}`, (index + 1) * 10_000)),
-      line("l:元入金", 280_000),
+      line("l:元入金", 210_000),
     ]);
     const rowCount = Math.max(
       screen.assetLabels.length,
       screen.liabilityLabels.length,
     );
 
-    expect(screen.assetLabels.slice(-8)).toEqual([...names, "事業主貸"]);
+    expect(screen.assetLabels.slice(-7)).toEqual([...names, "事業主貸"]);
     expect(screen.hidden).toEqual([]);
-    expect(screen.totals(screen.shown)).toEqual([280_000, 280_000]);
+    expect(screen.totals(screen.shown)).toEqual([210_000, 210_000]);
     expect(rowCount).toBe(BS.rows.length + 1);
     expect(padOpeningRowLabels(screen.liabilityLabels, rowCount)).toEqual([
       ...screen.liabilityLabels,

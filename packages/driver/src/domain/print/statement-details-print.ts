@@ -616,7 +616,7 @@ function pageTwoBodyHtml(details: StatementDetails): string {
 function pageThreeBodyHtml(details: StatementDetails): string {
   return `<div style="display:flex;flex-direction:column;gap:${SECTION_GAP}px;">
 <div style="display:flex;gap:${COLUMN_GAP}px;">
-<div>${partnersTableHtml("売上（収入）金額の明細", "売上先名", "上記以外の売上先の計（雑収入を含む）", details.salesByPartner)}</div>
+<div>${partnersTableHtml("売上（収入）金額の明細", "売上先名", "上記以外の売上先の計", details.salesByPartner)}</div>
 <div>${partnersTableHtml("仕入金額の明細", "仕入先名", "上記以外の仕入先の計", details.purchasesByPartner)}</div>
 <div>${specialCircumstancesHtml()}</div>
 </div>

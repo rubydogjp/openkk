@@ -29,7 +29,6 @@ vi.mock("./generated-master-data.js", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("./generated-master-data.js")>();
   const first = actual.MASTER_SETS[0]!;
-  const meetingRow = 25;
   const droppedAccountId = "acct_asset_その他の無形固定資産";
   const meeting = first.bookAccounts.find(
     (account) => account.id === "acct_expense_会議費",
@@ -49,20 +48,18 @@ vi.mock("./generated-master-data.js", async (importOriginal) => {
         ? { ...row, asset: { ...row.asset, accountIds: ["acct_cash"] } }
         : row,
     ),
-    profitAndLossRows: first.profitAndLossRows
-      .filter(({ row }) => row !== meetingRow)
-      .map((row) =>
-        row.accountIds.includes("acct_misc_expense")
-          ? {
-              ...row,
-              accountIds: [
-                ...row.accountIds,
-                "acct_expense_会議費",
-                "acct_expense_会議費_2",
-              ],
-            }
-          : row,
-      ),
+    profitAndLossRows: first.profitAndLossRows.map((row) =>
+      row.accountIds.includes("acct_misc_expense")
+        ? {
+            ...row,
+            accountIds: [
+              ...row.accountIds,
+              "acct_expense_会議費",
+              "acct_expense_会議費_2",
+            ],
+          }
+        : row,
+    ),
     bookAccounts: [
       ...first.bookAccounts.filter(
         (account) => account.id !== droppedAccountId,
@@ -193,7 +190,7 @@ describe("the version of accounts and categories of a period, when this app know
         carryovers: [],
       });
       return [
-        amounts[PROFIT_AND_LOSS_ROWS.lastNamedExpense],
+        amounts[PROFIT_AND_LOSS_ROWS.expenseWriteIns[0]],
         amounts[PROFIT_AND_LOSS_ROWS.miscellaneousExpense],
       ];
     };
@@ -209,10 +206,7 @@ describe("the version of accounts and categories of a period, when this app know
     expect([
       profitAndLossRowOf(profitAndLossLayoutOf(FIRST), "expense", "会議費"),
       profitAndLossRowOf(profitAndLossLayoutOf(LATER), "expense", "会議費"),
-    ]).toEqual([
-      PROFIT_AND_LOSS_ROWS.lastNamedExpense,
-      PROFIT_AND_LOSS_ROWS.miscellaneousExpense,
-    ]);
+    ]).toEqual([null, PROFIT_AND_LOSS_ROWS.miscellaneousExpense]);
     expect([
       balanceSheetRowLabel(balanceSheetLayoutOf(FIRST), "asset", "小口現金"),
       balanceSheetRowLabel(balanceSheetLayoutOf(LATER), "asset", "小口現金"),
@@ -229,7 +223,7 @@ describe("the version of accounts and categories of a period, when this app know
     ]).toEqual([0, 0]);
   });
 
-  it("names the row of the form that is blank on the paper after the accounts the period's version gathers in it", () => {
+  it("names a blank row of the form after the account the period's version has no row for", () => {
     const labelOfRow = (html: string, row: number) =>
       new RegExp(
         `>${row}</span></div>\\s*<div[^>]*>\\s*<span[^>]*>([^<]*)</span>`,

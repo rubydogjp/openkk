@@ -33,7 +33,7 @@ import {
 import { compareNames } from "./fs-data.js";
 
 const REDUCED_TAX_RATE_CATEGORY_ID = "tax_8";
-export const PARTNERS_LISTED_ON_THE_FORM = 4;
+export const PARTNERS_LISTED_ON_THE_FORM = 3;
 const STRAIGHT_LINE_METHOD_LABEL = "定額法";
 const SOLD_NOTE = "売却";
 const DISPOSED_NOTE = "廃棄";

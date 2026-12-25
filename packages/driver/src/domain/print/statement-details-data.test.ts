@@ -132,7 +132,7 @@ describe("computeStatementDetails", () => {
     expect(details.incomeForTheBlueReturnDeduction).toBe(0);
   });
 
-  it("lists the four partners with the largest share, the same amounts by name, and the rest with other revenue apart", () => {
+  it("lists the three partners with the largest share, the same amounts by name, and the rest with other revenue apart", () => {
     const details = detailsOf({
       entries: [
         sale("2026-02-01", "E商店", 1_000, 1),
@@ -151,9 +151,8 @@ describe("computeStatementDetails", () => {
         { name: "B商店", amount: 4_000 },
         { name: "C商店", amount: 3_000 },
         { name: "F商店", amount: 2_000 },
-        { name: "D商店", amount: 1_000 },
       ],
-      others: 2_200,
+      others: 3_200,
       total: 12_200,
     });
   });

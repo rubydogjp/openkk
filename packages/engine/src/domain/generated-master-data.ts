@@ -2477,7 +2477,6 @@ export const MASTER_SETS: MasterSet[] = [
       { asset: { kind: "blank" }, liability: { kind: "blank" } },
       { asset: { kind: "blank" }, liability: { kind: "blank" } },
       { asset: { kind: "blank" }, liability: { kind: "blank" } },
-      { asset: { kind: "blank" }, liability: { kind: "blank" } },
       {
         asset: { kind: "blank" },
         liability: {
@@ -2551,7 +2550,6 @@ export const MASTER_SETS: MasterSet[] = [
       { row: 22, accountIds: ["acct_expense_支払利息"] },
       { row: 23, accountIds: ["acct_rent"] },
       { row: 24, accountIds: ["acct_expense_貸倒損失"] },
-      { row: 25, accountIds: ["acct_expense_会議費"] },
       { row: 31, accountIds: ["acct_misc_expense"] },
       { row: 34, accountIds: ["acct_revenue_貸倒引当金戻入"] },
       { row: 38, accountIds: ["acct_expense_専従者給与"] },

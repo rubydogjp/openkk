@@ -7,7 +7,7 @@ const PROFIT_AND_LOSS_ACCOUNT_TYPES = new Set([
   "expense",
 ]);
 const FIRST_NAMED_EXPENSE_ROW = 8;
-const LAST_NAMED_EXPENSE_ROW = 25;
+const LAST_NAMED_EXPENSE_ROW = 24;
 export const ACCOUNT_TYPE_OF_PROFIT_AND_LOSS_ROW = new Map([
   [1, "revenue"],
   [2, "cost_of_sales"],

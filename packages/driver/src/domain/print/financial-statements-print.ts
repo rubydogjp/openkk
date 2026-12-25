@@ -238,7 +238,6 @@ function buildBsHtml(bsRows: ReadonlyArray<FsBsRow>): string {
 
 export type FinancialStatementsArgs = {
   amounts: Record<number, number | null>;
-  accountNamesByRow: Readonly<Record<number, string>>;
   bsRows: ReadonlyArray<FsBsRow>;
   expenseWriteIns: ReadonlyArray<FsExpenseWriteIn>;
 };
@@ -248,16 +247,11 @@ export function buildFinancialStatementsBody(
   heading: PrintHeading,
 ): string {
   const { amounts, bsRows, expenseWriteIns } = args;
-  const labelOverrides = {
-    ...args.accountNamesByRow,
-    ...writeInLabelOverrides(expenseWriteIns),
-  };
-
   return (
     buildLandscapePage(
       "損益計算書 (P/L)",
       heading,
-      buildPlHtml(amounts, labelOverrides),
+      buildPlHtml(amounts, writeInLabelOverrides(expenseWriteIns)),
       1,
     ) + buildLandscapePage("貸借対照表 (B/S)", heading, buildBsHtml(bsRows), 2)
   );

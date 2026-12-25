@@ -40,13 +40,10 @@ export type FsSummary = {
 
 export type FsAggregate = {
   amounts: Record<number, number | null>;
-  accountNamesByRow: Record<number, string>;
   bsRows: FsBsRow[];
   expenseWriteIns: FsExpenseWriteIn[];
   summary: FsSummary;
 };
-
-const ACCOUNT_NAME_SEPARATOR = "・";
 
 const NAMED_EXPENSE_ROWS = Array.from(
   {
@@ -516,12 +513,6 @@ export function computeFsAggregate({
 
   return {
     amounts,
-    accountNamesByRow: Object.fromEntries(
-      profitAndLoss.rows.map(({ row, accountNames }) => [
-        row,
-        accountNames.join(ACCOUNT_NAME_SEPARATOR),
-      ]),
-    ),
     bsRows,
     expenseWriteIns,
     summary,

@@ -41,7 +41,6 @@ describe("profitAndLossLayoutOf", () => {
       [22, "expense", ["支払利息"]],
       [23, "expense", ["地代家賃"]],
       [24, "expense", ["貸倒損失"]],
-      [25, "expense", ["会議費"]],
       [31, "expense", ["雑費"]],
       [34, "revenue", ["貸倒引当金戻入"]],
       [38, "expense", ["専従者給与"]],

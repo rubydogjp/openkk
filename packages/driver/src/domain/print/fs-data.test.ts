@@ -183,7 +183,7 @@ describe("computeFsAggregate", () => {
     expect(aggregate.amounts[12]).toBe(8_000);
     expect(aggregate.amounts[17]).toBe(-2_000);
     expect(aggregate.expenseWriteIns).toEqual([
-      { row: 26, label: "研修費", amount: -500 },
+      { row: 25, label: "研修費", amount: -500 },
     ]);
     const expenseRows = Array.from({ length: 24 }, (_, index) => index + 8);
     expect(
@@ -412,15 +412,15 @@ describe("computeFsAggregate", () => {
       ],
     });
 
-    expect(aggregate.amounts[25]).toBe(6_000);
     expect(aggregate.expenseWriteIns).toEqual([
+      { row: 25, label: "会議費", amount: 6_000 },
       { row: 26, label: "新聞図書費", amount: 5_000 },
       { row: 27, label: "支払手数料", amount: 4_000 },
       { row: 28, label: "諸会費", amount: 3_000 },
       { row: 29, label: "研究開発費", amount: 2_000 },
       { row: 30, label: "寄付金", amount: 1_000 },
     ]);
-    expect(aggregate.amounts[26]).toBe(5_000);
+    expect(aggregate.amounts[25]).toBe(6_000);
     expect(aggregate.amounts[30]).toBe(1_000);
     expect(aggregate.amounts[31]).toBe(1_200);
     expect(aggregate.amounts[32]).toBe(22_200);
@@ -491,7 +491,7 @@ describe("computeFsAggregate", () => {
     const otherRow = aggregate.bsRows.find(
       (row) => row.assetLabel === "その他",
     );
-    expect(otherRow?.assetClosing).toBe(30_000);
+    expect(otherRow?.assetClosing).toBe(60_000);
 
     const displayedAssetClosing = aggregate.bsRows
       .filter((row) => row.assetLabel !== "合計")
@@ -547,8 +547,7 @@ describe("computeFsAggregate", () => {
       ["未収入金", 400_000],
       ["開業費", 200_000],
       ["出資金", 100_000],
-      ["保険積立金", 80_000],
-      ["その他", 42_000],
+      ["その他", 122_000],
     ]);
     expect(blankRowsOf([...entries].reverse())).toEqual(blankRowsOf(entries));
   });
@@ -571,6 +570,7 @@ describe("computeFsAggregate", () => {
       "研究開発費",
       "寄付金",
       "リース料",
+      "燃料費",
     ].map(expenseEntry);
     const writeInsOf = (ordered: EntryRecord[]) =>
       computeFsAggregate({
@@ -585,6 +585,7 @@ describe("computeFsAggregate", () => {
       "寄付金",
       "支払手数料",
       "新聞図書費",
+      "燃料費",
       "研究開発費",
     ]);
     expect(writeInsOf([...entries].reverse())).toEqual(writeInsOf(entries));
@@ -637,7 +638,7 @@ describe("computeFsAggregate", () => {
     expect(
       aggregate.bsRows.find((row) => row.liabilityLabel === "その他")
         ?.liabilityClosing,
-    ).toBe(2_000);
+    ).toBe(3_000);
     expect(displayedLiabilities).toBe(14_000);
     expect(aggregate.bsRows.at(-1)?.liabilityClosing).toBe(14_000);
   });

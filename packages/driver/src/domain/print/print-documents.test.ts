@@ -836,7 +836,6 @@ describe("print documents", () => {
     const fsHtml = buildFinancialStatementsDocument(
       {
         amounts: { 1: Infinity, 2: -Infinity },
-        accountNamesByRow: {},
         bsRows: [],
         expenseWriteIns: [],
       },
@@ -902,7 +901,6 @@ describe("print documents", () => {
     const html = buildFinancialStatementsDocument(
       {
         amounts: aggregate.amounts,
-        accountNamesByRow: aggregate.accountNamesByRow,
         bsRows: aggregate.bsRows,
         expenseWriteIns: [],
       },
@@ -1052,8 +1050,8 @@ describe("print documents", () => {
       "売上",
       "雑収入",
       "租税公課",
-      "会議費",
       "新聞図書費",
+      "会議費",
       "雑費",
       "専従者給与",
       "貸倒引当金繰入",
