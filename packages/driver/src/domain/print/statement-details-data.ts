@@ -83,8 +83,10 @@ export type StatementDetailsDepreciationRow = {
   note: string;
 };
 
-export type StatementDetailsDepreciationOutsideTheLedger = {
+export type StatementDetailsJournaledDepreciationRow = {
+  name: string;
   depreciationTotal: number;
+  businessRatePercent: string;
   expenseAmount: number;
 };
 
@@ -100,7 +102,7 @@ export type StatementDetails = {
   salesByPartner: StatementDetailsPartners;
   purchasesByPartner: StatementDetailsPartners;
   depreciationRows: StatementDetailsDepreciationRow[];
-  depreciationOutsideTheLedger: StatementDetailsDepreciationOutsideTheLedger | null;
+  journaledDepreciationRows: StatementDetailsJournaledDepreciationRow[];
   depreciationTotals: StatementDetailsDepreciationTotals;
   incomeForTheBlueReturnDeduction: number;
 };
@@ -129,8 +131,10 @@ export function computeStatementDetails(input: {
   let purchasesTotal = 0;
   let reducedRateSales = 0;
   let reducedRatePurchases = 0;
-  let depreciationOutsideTheLedger = 0;
-  let expenseOutsideTheLedger = 0;
+  const journaledDepreciation = new Map<
+    string,
+    StatementDetailsJournaledDepreciationRow
+  >();
   const ledgerAssets = input.assets.filter(isDepreciatedByTheLedger);
   const assetOfDepreciation = depreciatedAssetsOfEntries(
     input.entries,
@@ -151,11 +155,12 @@ export function computeStatementDetails(input: {
       const amount = signedAmountOf(line, kind);
       if (kind === "depreciation") {
         if (byTheLedger) continue;
-        depreciationOutsideTheLedger += signedAmountOf(
-          entry.lines[index]!,
-          kind,
+        addJournaledDepreciation(
+          journaledDepreciation,
+          entry,
+          signedAmountOf(entry.lines[index]!, kind),
+          amount,
         );
-        expenseOutsideTheLedger += amount;
         continue;
       }
       const reducedRate = line.taxCategoryId === REDUCED_TAX_RATE_CATEGORY_ID;
@@ -191,6 +196,13 @@ export function computeStatementDetails(input: {
     .map((asset) =>
       depreciationRowOf(asset, input.periodStartDate, input.periodEndDate),
     );
+  const journaledDepreciationRows = [...journaledDepreciation.values()].filter(
+    (row) => row.depreciationTotal !== 0 || row.expenseAmount !== 0,
+  );
+  const journaledDepreciationTotal = sumOf(
+    journaledDepreciationRows,
+    "depreciationTotal",
+  );
 
   return {
     monthly: {
@@ -204,22 +216,17 @@ export function computeStatementDetails(input: {
     salesByPartner: partnersOf(salesByPartner, salesTotal),
     purchasesByPartner: partnersOf(purchasesByPartner, purchasesTotal),
     depreciationRows,
-    depreciationOutsideTheLedger:
-      depreciationOutsideTheLedger === 0 && expenseOutsideTheLedger === 0
-        ? null
-        : {
-            depreciationTotal: depreciationOutsideTheLedger,
-            expenseAmount: expenseOutsideTheLedger,
-          },
+    journaledDepreciationRows,
     depreciationTotals: {
       ordinaryDepreciation:
         sumOf(depreciationRows, "ordinaryDepreciation") +
-        depreciationOutsideTheLedger,
+        journaledDepreciationTotal,
       depreciationTotal:
         sumOf(depreciationRows, "depreciationTotal") +
-        depreciationOutsideTheLedger,
+        journaledDepreciationTotal,
       expenseAmount:
-        sumOf(depreciationRows, "expenseAmount") + expenseOutsideTheLedger,
+        sumOf(depreciationRows, "expenseAmount") +
+        sumOf(journaledDepreciationRows, "expenseAmount"),
       bookValueAtTheEnd: sumOf(depreciationRows, "bookValueAtTheEnd"),
     },
     incomeForTheBlueReturnDeduction: Math.max(
@@ -268,6 +275,23 @@ function signedAmountOf(line: EntryLine, kind: LineKind): number {
 
 function addTo(totals: Map<string, number>, key: string, amount: number) {
   totals.set(key, (totals.get(key) ?? 0) + amount);
+}
+
+function addJournaledDepreciation(
+  rows: Map<string, StatementDetailsJournaledDepreciationRow>,
+  entry: EntryRecord,
+  depreciation: number,
+  expense: number,
+) {
+  const businessRatePercent = formatBusinessRatePercent(entry.businessRate);
+  const key = JSON.stringify([entry.description, businessRatePercent]);
+  const row = rows.get(key);
+  rows.set(key, {
+    name: entry.description,
+    depreciationTotal: (row?.depreciationTotal ?? 0) + depreciation,
+    businessRatePercent,
+    expenseAmount: (row?.expenseAmount ?? 0) + expense,
+  });
 }
 
 function monthKeysBetween(startDate: string, endDate: string): string[] {
@@ -431,9 +455,9 @@ export function japaneseEraYearMonth(isoDate: string): string {
   return `${era.name}${eraYear === 1 ? FIRST_YEAR_OF_AN_ERA : eraYear}年${month}月`;
 }
 
-function sumOf(
-  rows: ReadonlyArray<StatementDetailsDepreciationRow>,
-  key: keyof StatementDetailsDepreciationTotals,
+function sumOf<Key extends string>(
+  rows: ReadonlyArray<Record<Key, number>>,
+  key: Key,
 ): number {
   return rows.reduce((sum, row) => sum + row[key], 0);
 }

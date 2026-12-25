@@ -9,9 +9,9 @@ import { buildPrintDocument, escapeHtml } from "./print-shell.js";
 import {
   PARTNERS_LISTED_ON_THE_FORM,
   type StatementDetails,
-  type StatementDetailsDepreciationOutsideTheLedger,
   type StatementDetailsDepreciationRow,
   type StatementDetailsDepreciationTotals,
+  type StatementDetailsJournaledDepreciationRow,
   type StatementDetailsPartners,
 } from "./statement-details-data.js";
 
@@ -20,8 +20,7 @@ const PAGE_TWO_TITLE = `${STATEMENT_DETAILS_TITLE} (2 ページの表)`;
 const PAGE_THREE_TITLE = `${STATEMENT_DETAILS_TITLE} (3 ページの表)`;
 const DEPRECIATION_SHEET_TITLE = "減価償却費の計算 (別紙明細)";
 const SEE_THE_DEPRECIATION_SHEET = "別紙明細のとおり";
-const DEPRECIATION_OUTSIDE_THE_LEDGER_NAME = "その他の資産";
-const DEPRECIATION_OUTSIDE_THE_LEDGER_NOTE = "仕訳で入れた分";
+const JOURNALED_DEPRECIATION_NOTE = "仕訳で入れた分";
 
 const BLUE = "#1D4ED8";
 const BLUE_LIGHT = "#EEF5FF";
@@ -441,11 +440,11 @@ function depreciationRowCells(row: StatementDetailsDepreciationRow): Cell[] {
   ];
 }
 
-function depreciationOutsideTheLedgerCells(
-  outside: StatementDetailsDepreciationOutsideTheLedger,
+function journaledDepreciationRowCells(
+  row: StatementDetailsJournaledDepreciationRow,
 ): Cell[] {
   return [
-    textCell(DEPRECIATION_OUTSIDE_THE_LEDGER_NAME),
+    textCell(row.name),
     BLANK,
     BLANK,
     BLANK,
@@ -454,26 +453,20 @@ function depreciationOutsideTheLedgerCells(
     BLANK,
     BLANK,
     BLANK,
-    amountCell(outside.depreciationTotal),
+    amountCell(row.depreciationTotal),
     BLANK,
-    amountCell(outside.depreciationTotal),
+    amountCell(row.depreciationTotal),
+    centeredCell(`${row.businessRatePercent}%`),
+    amountCell(row.expenseAmount),
     BLANK,
-    amountCell(outside.expenseAmount),
-    BLANK,
-    textCell(DEPRECIATION_OUTSIDE_THE_LEDGER_NOTE),
+    textCell(JOURNALED_DEPRECIATION_NOTE),
   ];
 }
 
 function allDepreciationRowCells(details: StatementDetails): Cell[][] {
   return [
     ...details.depreciationRows.map(depreciationRowCells),
-    ...(details.depreciationOutsideTheLedger == null
-      ? []
-      : [
-          depreciationOutsideTheLedgerCells(
-            details.depreciationOutsideTheLedger,
-          ),
-        ]),
+    ...details.journaledDepreciationRows.map(journaledDepreciationRowCells),
   ];
 }
 

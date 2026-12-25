@@ -261,7 +261,25 @@ describe("computeStatementDetails", () => {
 });
 
 describe("computeStatementDetails with depreciation journaled outside the ledger", () => {
-  it("gathers it into one figure, leaving out the ledger's own depreciation entries, so that ㋷ totals ⑱", () => {
+  const journaled = (
+    date: string,
+    description: string,
+    businessRate: number,
+    amount: string,
+  ) =>
+    entryRecord({
+      date,
+      description,
+      businessRate,
+      debit: "減価償却費",
+      debitType: "expense",
+      debitAmount: amount,
+      credit: "普通預金",
+      creditType: "asset",
+      creditAmount: amount,
+    });
+
+  it("lists it by description and business share, leaving out the ledger's own depreciation entries, so that ㋷ totals ⑱", () => {
     const ledgerAsset = asset({});
     const details = detailsOf({
       entries: [
@@ -275,30 +293,59 @@ describe("computeStatementDetails with depreciation journaled outside the ledger
           creditType: "asset",
           creditAmount: "45,000",
         }),
-        entryRecord({
-          date: "2026-12-31",
-          businessRate: 0.5,
-          debit: "減価償却費",
-          debitType: "expense",
-          debitAmount: "50,001",
-          credit: "建物",
-          creditType: "asset",
-          creditAmount: "50,001",
-        }),
+        journaled("2026-05-12", "カメラ 措法28の2", 0.8, "350,000"),
+        journaled("2026-06-30", "倉庫", 0.5, "25,001"),
+        journaled("2026-12-31", "倉庫", 0.5, "25,000"),
+        journaled("2026-12-31", "倉庫", 1, "10,000"),
       ],
       assets: [ledgerAsset],
     });
 
-    expect(details.depreciationOutsideTheLedger).toEqual({
-      depreciationTotal: 50_001,
-      expenseAmount: 25_001,
-    });
+    expect(details.journaledDepreciationRows).toEqual([
+      {
+        name: "カメラ 措法28の2",
+        depreciationTotal: 350_000,
+        businessRatePercent: "80",
+        expenseAmount: 280_000,
+      },
+      {
+        name: "倉庫",
+        depreciationTotal: 50_001,
+        businessRatePercent: "50",
+        expenseAmount: 25_001,
+      },
+      {
+        name: "倉庫",
+        depreciationTotal: 10_000,
+        businessRatePercent: "100",
+        expenseAmount: 10_000,
+      },
+    ]);
     expect(details.depreciationTotals).toEqual({
-      ordinaryDepreciation: 95_001,
-      depreciationTotal: 95_001,
-      expenseAmount: 70_001,
+      ordinaryDepreciation: 455_001,
+      depreciationTotal: 455_001,
+      expenseAmount: 360_001,
       bookValueAtTheEnd: 195_000,
     });
+  });
+
+  it("leaves out depreciation that a correcting entry of the same description cancels", () => {
+    const entry = journaled("2026-05-12", "カメラ", 1, "350,000");
+    const details = detailsOf({
+      entries: [
+        entry,
+        {
+          ...entry,
+          lines: entry.lines.map((line) => ({
+            ...line,
+            side: line.side === "debit" ? "credit" : "debit",
+          })),
+        },
+      ],
+      assets: [],
+    });
+
+    expect(details.journaledDepreciationRows).toEqual([]);
   });
 });
 
@@ -337,7 +384,7 @@ describe("computeStatementDetails of a closed period imported from an archive", 
       assets: [asset({ id: "fa-new" })],
     });
 
-    expect(details.depreciationOutsideTheLedger).toBeNull();
+    expect(details.journaledDepreciationRows).toEqual([]);
     expect(details.depreciationTotals.depreciationTotal).toBe(45_000);
   });
 
@@ -354,7 +401,7 @@ describe("computeStatementDetails of a closed period imported from an archive", 
       assets: [asset({ id: "fa-new" })],
     });
 
-    expect(details.depreciationOutsideTheLedger).toBeNull();
+    expect(details.journaledDepreciationRows).toEqual([]);
     expect(details.depreciationTotals.depreciationTotal).toBe(45_000);
   });
 
@@ -402,10 +449,14 @@ describe("computeStatementDetails of a closed period imported from an archive", 
       });
 
       expect(details.depreciationRows).toEqual([]);
-      expect(details.depreciationOutsideTheLedger).toEqual({
-        depreciationTotal: 10_000,
-        expenseAmount: 10_000,
-      });
+      expect(details.journaledDepreciationRows).toEqual([
+        {
+          name: `${outside.name}の減価償却`,
+          depreciationTotal: 10_000,
+          businessRatePercent: "100",
+          expenseAmount: 10_000,
+        },
+      ]);
     },
   );
 
@@ -436,9 +487,9 @@ describe("computeStatementDetails of a closed period imported from an archive", 
         expect(
           details.depreciationRows.map((row) => row.depreciationTotal),
         ).toEqual([45_000]);
-        expect(details.depreciationOutsideTheLedger?.depreciationTotal).toBe(
-          10_000,
-        );
+        expect(
+          details.journaledDepreciationRows.map((row) => row.depreciationTotal),
+        ).toEqual([10_000]);
       }
     }
   });
@@ -463,9 +514,9 @@ describe("computeStatementDetails of a closed period imported from an archive", 
       expect(
         details.depreciationRows.map((row) => row.depreciationTotal),
       ).toEqual([45_000]);
-      expect(details.depreciationOutsideTheLedger?.depreciationTotal).toBe(
-        30_000,
-      );
+      expect(
+        details.journaledDepreciationRows.map((row) => row.depreciationTotal),
+      ).toEqual([30_000]);
     }
   });
 
@@ -482,10 +533,14 @@ describe("computeStatementDetails of a closed period imported from an archive", 
       assets: [],
     });
 
-    expect(details.depreciationOutsideTheLedger).toEqual({
-      depreciationTotal: 20_000,
-      expenseAmount: 20_000,
-    });
+    expect(details.journaledDepreciationRows).toEqual([
+      {
+        name: "消した机の減価償却",
+        depreciationTotal: 20_000,
+        businessRatePercent: "100",
+        expenseAmount: 20_000,
+      },
+    ]);
   });
 
   it("still counts the stored depreciation of an asset now outside the ledger as outside", () => {
@@ -509,10 +564,14 @@ describe("computeStatementDetails of a closed period imported from an archive", 
     });
 
     expect(details.depreciationRows).toEqual([]);
-    expect(details.depreciationOutsideTheLedger).toEqual({
-      depreciationTotal: 10_000,
-      expenseAmount: 10_000,
-    });
+    expect(details.journaledDepreciationRows).toEqual([
+      {
+        name: "土地の減価償却",
+        depreciationTotal: 10_000,
+        businessRatePercent: "100",
+        expenseAmount: 10_000,
+      },
+    ]);
   });
 });
 
@@ -585,12 +644,13 @@ describe("buildStatementDetailsBody", () => {
     expect(html).toContain("− 3 −");
   });
 
-  it("prints the depreciation booked by hand in one row of other assets", () => {
+  it("prints the depreciation booked by hand under its description", () => {
     const html = buildStatementDetailsBody(
       detailsOf({
         entries: [
           entryRecord({
             date: "2026-12-31",
+            description: "倉庫 (旧定額法)",
             debit: "減価償却費",
             debitType: "expense",
             debitAmount: "50,001",
@@ -604,7 +664,7 @@ describe("buildStatementDetailsBody", () => {
       heading,
     );
 
-    expect(html).toContain("その他の資産");
+    expect(html).toContain("倉庫 (旧定額法)");
     expect(html).toContain("仕訳で入れた分");
     expect(html).not.toContain("台帳");
   });
