@@ -1,13 +1,18 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { browserFiles } from "./files.js";
 
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe("browserFiles.save", () => {
-  it("removes temporary resources after a successful click", () => {
+  it("removes temporary resources after a successful click, keeping the data until the browser has had time to read it", () => {
     const remove = vi.fn();
     const click = vi.fn();
     const revokeObjectURL = vi.fn();
@@ -21,6 +26,9 @@ describe("browserFiles.save", () => {
 
     expect(click).toHaveBeenCalledOnce();
     expect(remove).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(40_000);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    vi.runAllTimers();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:test");
   });
 
@@ -40,6 +48,7 @@ describe("browserFiles.save", () => {
       ),
     ).toThrow("download blocked");
     expect(remove).toHaveBeenCalledOnce();
+    vi.runAllTimers();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:test");
   });
 });
@@ -63,10 +72,5 @@ function stubBrowserDownload(input: {
     createObjectURL: vi.fn(() => "blob:test"),
     revokeObjectURL: input.revokeObjectURL,
   });
-  vi.stubGlobal("window", {
-    setTimeout: vi.fn((callback: () => void) => {
-      callback();
-      return 1;
-    }),
-  });
+  vi.stubGlobal("window", { setTimeout });
 }
