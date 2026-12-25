@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, type ReactNode } from "react";
+import { Component, useLayoutEffect, type ReactNode } from "react";
 
 import {
   fontSize,
@@ -11,7 +11,11 @@ import {
 import { FormSecondaryButton } from "../shared/form-fields.js";
 import { Link } from "../routing/routing.js";
 
-type PageFailureBoundaryProps = { address: string; children: ReactNode };
+type PageFailureBoundaryProps = {
+  address: string;
+  onFailureShownChange: (shown: boolean) => void;
+  children: ReactNode;
+};
 type PageFailureBoundaryState = { address: string; failed: boolean };
 
 export class PageFailureBoundary extends Component<
@@ -38,14 +42,28 @@ export class PageFailureBoundary extends Component<
 
   override render(): ReactNode {
     return this.state.failed ? (
-      <PageFailedScreen onRetry={() => this.setState({ failed: false })} />
+      <PageFailedScreen
+        onShownChange={this.props.onFailureShownChange}
+        onRetry={() => this.setState({ failed: false })}
+      />
     ) : (
       this.props.children
     );
   }
 }
 
-function PageFailedScreen(props: { onRetry: () => void }) {
+function PageFailedScreen({
+  onShownChange,
+  onRetry,
+}: {
+  onShownChange: (shown: boolean) => void;
+  onRetry: () => void;
+}) {
+  useLayoutEffect(() => {
+    onShownChange(true);
+    return () => onShownChange(false);
+  }, [onShownChange]);
+
   return (
     <section role="alert" style={{ padding: spacing.s24 }}>
       <h1
@@ -76,7 +94,7 @@ function PageFailedScreen(props: { onRetry: () => void }) {
           gap: spacing.s16,
         }}
       >
-        <FormSecondaryButton onClick={props.onRetry} disabled={false}>
+        <FormSecondaryButton onClick={onRetry} disabled={false}>
           もう一度表示する
         </FormSecondaryButton>
         <Link
