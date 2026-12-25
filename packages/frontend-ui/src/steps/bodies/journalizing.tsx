@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   AppError,
+  cashShortageMessage,
+  firstCashShortage,
   fixedAssetPurchaseMismatches,
   fixedAssetPurchaseMismatchMessage,
   isFiscalPeriodUnfinished,
@@ -62,21 +64,29 @@ export function JournalizingBody({
   const entriesState = useOpenkkEntries();
   const assistState = useOpenkkAssist();
   const currentFiscalPeriod = appState.currentFiscalPeriod;
-  const purchaseMismatchNotice =
+  const records =
     currentFiscalPeriod == null ||
     !entriesState.isFiscalPeriodLoaded(currentFiscalPeriod.id) ||
     !assistState.areFixedAssetsLoaded(currentFiscalPeriod.id)
+      ? null
+      : {
+          fiscalPeriod: currentFiscalPeriod,
+          entries: entriesState.listFiscalPeriodEntries(currentFiscalPeriod.id),
+          assets: assistState.listFixedAssets(currentFiscalPeriod.id),
+          carryovers: assistState.listOpeningCarryovers(currentFiscalPeriod.id),
+        };
+  const purchaseMismatchNotice =
+    records == null
       ? []
       : fixedAssetPurchaseMismatchMessage(
           fixedAssetPurchaseMismatches({
-            assets: assistState.listFixedAssets(currentFiscalPeriod.id),
-            entries: entriesState.listFiscalPeriodEntries(
-              currentFiscalPeriod.id,
-            ),
-            periodStartDate: currentFiscalPeriod.startDate,
+            assets: records.assets,
+            entries: records.entries,
+            periodStartDate: records.fiscalPeriod.startDate,
           }),
           FIXED_ASSETS_SCREEN,
         );
+  const cashShortage = records == null ? null : firstCashShortage(records);
   const [screenError, setScreenError] = usePeriodScopedError(
     currentFiscalPeriod?.id ?? null,
   );
@@ -277,6 +287,11 @@ export function JournalizingBody({
                   {purchaseMismatchNotice.map((line) => (
                     <div key={line}>{line}</div>
                   ))}
+                </StepCallout>
+              ) : null}
+              {!editingLocked && cashShortage != null ? (
+                <StepCallout tone="warning">
+                  {cashShortageMessage(cashShortage)}
                 </StepCallout>
               ) : null}
               {preClosingHint != null ? (

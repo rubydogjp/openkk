@@ -2000,6 +2000,28 @@ describe("openkk cli", () => {
     expect(quiet.stdout).not.toContain("固定資産の台帳");
   });
 
+  it("tells after pre-closing the first day the cash goes negative, counting a purchase paid from cash", async () => {
+    const { run } = workspace();
+    const id = await startedPeriod(run);
+    await run("opening", "set", id, "現金=100000", "元入金=100000");
+    await run(
+      "fixed-assets",
+      "add",
+      id,
+      ...LAPTOP_OPTIONS,
+      "--paid-from",
+      "cash",
+    );
+
+    const preClosed = await run("closing", "pre", id, "--yes");
+
+    expect(preClosed.stderr).toBe("");
+    expect(preClosed.code).toBe(0);
+    expect(preClosed.stdout).toContain(
+      "現金の残高が 2026-01-10 に △140,000 円になります。入金の記録の不足や、支払いの重複がないか確認してください。\n",
+    );
+  });
+
   it("rejects an unknown report kind", async () => {
     const { run } = workspace();
     const id = await startedPeriod(run);

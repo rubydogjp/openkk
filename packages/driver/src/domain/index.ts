@@ -55,6 +55,7 @@ export {
   readLegacyArchiveZip,
 } from "./legacy/legacy-archive-zip.js";
 
+export * from "./steps/cash-shortage.js";
 export * from "./steps/opening-rows.js";
 export * from "./steps/period-check.js";
 export * from "./steps/step-derivation.js";

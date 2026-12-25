@@ -1,5 +1,7 @@
 import {
   buildFinalClosingPayload,
+  cashShortageMessage,
+  firstCashShortage,
   fiscalPeriodPhaseLabel,
   fixedAssetPurchaseMismatches,
   fixedAssetPurchaseMismatchMessage,
@@ -43,7 +45,7 @@ export async function runClosingCommand(
           `${unfinishedPeriodNotice(period.endDate)}このまま仮締めするときは --yes を付けてください。`,
         );
       }
-      const { assets, entries } = await loadFiscalPeriodReportInput(
+      const input = await loadFiscalPeriodReportInput(
         backend,
         period,
         context.today(),
@@ -52,13 +54,15 @@ export async function runClosingCommand(
       report("仮締めしました", updated.phase);
       const mismatches = fixedAssetPurchaseMismatchMessage(
         fixedAssetPurchaseMismatches({
-          assets,
-          entries,
+          assets: input.assets,
+          entries: input.entries,
           periodStartDate: period.startDate,
         }),
         FIXED_ASSETS_COMMAND,
       );
       for (const line of mismatches) output.line(line);
+      const cashShortage = firstCashShortage(input);
+      if (cashShortage != null) output.line(cashShortageMessage(cashShortage));
       return;
     }
     case "cancel": {
