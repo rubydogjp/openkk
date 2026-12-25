@@ -149,7 +149,7 @@ openkk archive import <file.zip>
 ### report・closing・archive
 
 - `report` の details は決算書の内訳 (青色申告決算書の 2・3 ページの表)
-- `closing pre` は、期間の終了前 (開始前も) なら `--yes` が必要。仮締めのあと、`fixed-assets` で今期に買った資産とその科目の仕訳の借方が合わなければ知らせる (画面の日々の仕訳の手順と同じ文で、「補助 > 固定資産」を `fixed-assets` と表示する)
+- `closing pre` は、期間の終了前 (開始前も) なら `--yes` が必要。仮締めのあと、`fixed-assets` で今期に買った資産とその科目の仕訳の借方が合わなければ知らせる (画面の日々の仕訳の手順と同じ文で、「補助 > 固定資産」を `fixed-assets` と表示する)。現金の残高がマイナスになる日があれば、画面と同じ文で知らせる
 - `closing final` は取り消せない。アプリで減価償却しない資産に売却・廃棄が記録されている間は拒否する
 - `archive import` は以前の圧縮済みファイルを新しい期間として取り込む (レガシー。書き出しは `periods export` で `.openkk` に)
 

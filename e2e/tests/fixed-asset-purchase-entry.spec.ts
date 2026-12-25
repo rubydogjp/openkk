@@ -149,6 +149,40 @@ test.describe("the purchase entry of a fixed asset", () => {
     ).toBeVisible();
     await expect(page.getByText(mismatch)).toHaveCount(0);
   });
+
+  test("tells before pre-closing the first day the cash goes negative, until the purchase is paid from elsewhere", async ({
+    page,
+  }) => {
+    await createFiscalPeriod(page, `現金の残高の知らせ検証 ${Date.now()}`);
+    await advanceToJournalizing(page);
+    await openFixedAssets(page);
+    await addAssetWithPurchaseEntry(page, {
+      name: "現金払い検証プリンター",
+      paidFrom: "現金",
+    });
+    const shortage =
+      "現金の残高が 2026-05-12 に △300,000 円になります。入金の記録の不足や、支払いの重複がないか確認してください。";
+
+    await page.getByRole("link", { name: "手順" }).click();
+    await expectStep(page, "日々の仕訳");
+    await expect(page.getByText(shortage)).toBeVisible();
+
+    await openFixedAssets(page);
+    await page.getByText("現金払い検証プリンター", { exact: true }).click();
+    const edit = page.getByRole("dialog", { name: "固定資産の編集" });
+    await edit
+      .getByLabel("購入の仕訳")
+      .selectOption({ label: "事業用の口座 (普通預金)" });
+    await clickButton(page, "保存");
+    await expect(edit).not.toBeVisible({ timeout: 5_000 });
+
+    await page.getByRole("link", { name: "手順" }).click();
+    await expectStep(page, "日々の仕訳");
+    await expect(
+      page.getByRole("button", { name: "仮締めを実行" }),
+    ).toBeVisible();
+    await expect(page.getByText(shortage)).toHaveCount(0);
+  });
 });
 
 async function openJournalMonth(page: Page, month: string) {

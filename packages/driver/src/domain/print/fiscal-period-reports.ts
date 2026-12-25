@@ -125,7 +125,7 @@ export function fiscalPeriodFsAggregate(
   return aggregateOfEntries(input, entriesOfReport(input));
 }
 
-function entriesOfReport(input: FiscalPeriodReportInput): EntryRecord[] {
+export function entriesOfReport(input: FiscalPeriodReportInput): EntryRecord[] {
   const { fiscalPeriod } = input;
   return withClosingVirtualEntries({
     fiscalPeriodId: fiscalPeriod.id,
